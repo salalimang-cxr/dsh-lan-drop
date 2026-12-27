@@ -1,0 +1,6 @@
+{
+  "meta": {
+    "title": "LAN Drop",
+    "description": "Send text and files directly to other DSH devices on the same Wi-Fi or LAN. Choose an emoji avatar, initials, or upload a PNG/JPEG/WebP image and crop it with a draggable frame and resizable corner handles; nickname and avatar are kept in DSH storage so a plugin reinstall or update restores them. On first use, LAN Drop checks Windows Firewall or macOS Local Network/Firewall permission and requires inbound access to be allowed. Open it from LAN Drop in the left sidebar. Incoming items wait for your approval, files are saved under Downloads/DSH LAN Drop, and traffic stays on your local network. Transfer history lasts until DSH restarts."
+  }
+}

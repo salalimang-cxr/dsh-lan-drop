@@ -1,0 +1,5 @@
+- insert:
+    - id: lan-drop
+      name: 'dsh-lan-drop'
+      config:
+        port: 53319
