@@ -4,12 +4,12 @@
 
 ## 安装
 
-需要 DeepSeek Harness `0.3.0-rc.4` 或同版本线的 `0.3.x`。
+需要 DeepSeek Harness `0.3.0-rc.4` 或 `0.4.0-rc.1` 以上的同版本线（支持 `0.3.x` 和 `0.4.x`）。
 
 从 npm 安装（把 `desktop` 换成你使用的 profile）：
 
 ```sh
-dsh plugin --profile desktop add dsh-lan-drop@0.0.2
+dsh plugin --profile desktop add dsh-lan-drop@0.0.3
 ```
 
 也可以在 DSH 的插件管理界面中搜索 `dsh-lan-drop`。安装完成后，从左侧 **局域网快传** 打开，并按下方步骤允许局域网访问。
