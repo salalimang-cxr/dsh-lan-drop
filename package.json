@@ -4,6 +4,14 @@
   "description": "LanDrop — send text and files directly to other DSH devices on the same local network.",
   "license": "MIT",
   "author": "LanDrop contributors",
+  "repository": {
+    "type": "git",
+    "url": "git+https://github.com/salalimang-cxr/dsh-lan-drop.git"
+  },
+  "homepage": "https://github.com/salalimang-cxr/dsh-lan-drop#readme",
+  "bugs": {
+    "url": "https://github.com/salalimang-cxr/dsh-lan-drop/issues"
+  },
   "keywords": [
     "deepseek-harness",
     "dsh",
