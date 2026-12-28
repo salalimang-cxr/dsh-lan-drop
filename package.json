@@ -32,7 +32,8 @@
     "icon.svg"
   ],
   "scripts": {
-    "test": "node --test --test-isolation=none tests/*.test.mjs"
+    "test": "node --test --test-isolation=none tests/*.test.mjs",
+    "test:e2e": "node --test --test-isolation=none tests/e2e.test.mjs"
   },
   "engines": {
     "dsh": "^0.3.0-rc.4"
