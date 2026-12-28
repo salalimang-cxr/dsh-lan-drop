@@ -9,7 +9,7 @@
 从 npm 安装（把 `desktop` 换成你使用的 profile）：
 
 ```sh
-dsh plugin --profile desktop add dsh-lan-drop@0.0.1
+dsh plugin --profile desktop add dsh-lan-drop@0.0.2
 ```
 
 也可以在 DSH 的插件管理界面中搜索 `dsh-lan-drop`。安装完成后，从左侧 **局域网快传** 打开，并按下方步骤允许局域网访问。
