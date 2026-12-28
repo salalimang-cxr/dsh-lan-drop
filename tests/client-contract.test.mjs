@@ -37,7 +37,7 @@ test('the client module registers the global panel, nav entry, and complete loca
     if (id === 'react') return mockReact
     throw new Error(`Unexpected client module request: ${id}`)
   })
-  assert.equal(Array.from(plugin.inject).join(','), 'slots,locale')
+  assert.equal(Array.from(plugin.inject).join(','), 'slots,locale,layout')
 
   plugin.apply({
     locale: {
@@ -66,6 +66,11 @@ test('the client module registers the global panel, nav entry, and complete loca
         return () => {}
       },
     },
+    layout: {
+      selectPanel(panelId) {
+        slots.push({ selectedPanel: panelId })
+      },
+    },
   })
 
   assert.deepEqual(Object.keys(dictionaries).sort(), ['en', 'zh'])
@@ -78,7 +83,8 @@ test('the client module registers the global panel, nav entry, and complete loca
   const main = slots.find((entry) => entry.options.name === 'main')
   const sidebar = slots.find((entry) => entry.options.name === 'sidebar.panellist')
   const trailing = slots.find((entry) => entry.options.name === 'sidebar.panellist.trailing')
-  assert.ok(main && sidebar && trailing)
+  const overlay = slots.find((entry) => entry.options.name === 'shell.overlay')
+  assert.ok(main && sidebar && trailing && overlay)
   assert.equal(main.options.key, 'lan-drop')
   assert.equal(main.options.locale, 'lan-drop')
   assert.equal(typeof main.component, 'function')
@@ -89,6 +95,8 @@ test('the client module registers the global panel, nav entry, and complete loca
   assert.equal(sidebar.options.label(), '局域网快传')
   assert.equal(trailing.options.id, 'lan-drop')
   assert.equal(typeof trailing.component, 'function')
+  assert.equal(overlay.options.id, 'lan-drop.incoming')
+  assert.equal(typeof overlay.component, 'function')
 
   const literalKeys = [...source.matchAll(/\bt\('([^']+)'/g)].map((match) => match[1])
   const missing = [...new Set(literalKeys.filter((key) => !(key in dictionaries.en)))]

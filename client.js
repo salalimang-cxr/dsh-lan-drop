@@ -13,6 +13,9 @@ window.__ModuleLoader__.load({
       'nav.title': 'LAN Drop',
       'nav.pendingBadge': '{count} waiting for approval',
       'nav.setupRequired': 'Local network permission is required',
+      'notice.incoming': 'New message from {name}',
+      'notice.open': 'Open LAN Drop',
+      'notice.unknownSender': 'Unknown device',
       'common.cancel': 'Cancel',
       'common.copy': 'Copy',
       'common.copied': 'Text copied to clipboard.',
@@ -232,6 +235,9 @@ window.__ModuleLoader__.load({
       'nav.title': '局域网快传',
       'nav.pendingBadge': '{count} 项待接收',
       'nav.setupRequired': '需要完成局域网权限设置',
+      'notice.incoming': '来自 {name} 的新消息',
+      'notice.open': '打开局域网快传',
+      'notice.unknownSender': '未知设备',
       'common.cancel': '取消',
       'common.copy': '复制',
       'common.copied': '文本已复制到剪贴板。',
@@ -937,6 +943,20 @@ window.__ModuleLoader__.load({
       .ld-nav-trailing-collapsed .ld-nav-badge{position:absolute;top:-7px;right:-9px;min-width:15px;height:15px;padding:0 3px;font-size:9px;box-shadow:0 0 0 2px var(--dsw-alias-bg-base);}
     `
 
+    const INCOMING_CSS = `
+      .ld-incoming-layer{position:fixed;top:calc(var(--dsh-frame-overlay-top,var(--dsh-frame-top-clearance,0px)) + 8px);left:0;right:0;z-index:40;display:flex;justify-content:center;box-sizing:border-box;padding:0 16px;pointer-events:none;}
+      .ld-incoming-banner{pointer-events:auto;display:flex;align-items:center;gap:10px;min-width:0;max-width:100%;padding:10px 14px 10px 10px;border:1px solid color-mix(in srgb,var(--dsw-alias-brand-primary) 38%,var(--dsw-alias-border-l1));border-radius:14px;background:var(--dsw-alias-bg-overlay);color:var(--dsw-alias-label-primary);box-shadow:0 12px 34px color-mix(in srgb,var(--dsw-alias-label-primary) 20%,transparent),0 2px 7px color-mix(in srgb,var(--dsw-alias-label-primary) 10%,transparent);font:inherit;font-size:13.5px;line-height:1.4;text-align:left;cursor:pointer;animation:ld-incoming-slide .18s ease-out;}
+      .ld-incoming-banner:hover{border-color:var(--dsw-alias-brand-primary);background:color-mix(in srgb,var(--dsw-alias-brand-primary) 6%,var(--dsw-alias-bg-overlay));}
+      .ld-incoming-banner:focus-visible{outline:2px solid var(--dsw-alias-brand-primary);outline-offset:2px;}
+      .ld-incoming-badge{display:inline-flex;align-items:center;justify-content:center;width:32px;height:32px;border-radius:10px;background:color-mix(in srgb,var(--dsw-alias-brand-primary) 14%,var(--dsw-alias-bg-layer-2));color:var(--dsw-alias-brand-primary);flex:none;}
+      .ld-incoming-banner .ld-icon{display:block;flex:none;}
+      .ld-incoming-text{min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;font-weight:650;}
+      .ld-incoming-cta{display:inline-flex;align-items:center;gap:4px;flex:none;margin-left:2px;color:var(--dsw-alias-brand-primary);font-size:12px;font-weight:650;white-space:nowrap;}
+      @keyframes ld-incoming-slide{from{opacity:0;transform:translateY(-8px);}to{opacity:1;transform:translateY(0);}}
+      @media (prefers-reduced-motion:reduce){.ld-incoming-banner{animation:none;}}
+      @media (max-width:520px){.ld-incoming-open-label{display:none;}.ld-incoming-banner{gap:8px;padding-right:10px;}}
+    `
+
     function createStateStore() {
       let snapshot = { loading: true, state: null, error: null }
       const listeners = new Set()
@@ -1074,7 +1094,7 @@ window.__ModuleLoader__.load({
     }
 
     return {
-      inject: ['slots', 'locale'],
+      inject: ['slots', 'locale', 'layout'],
       apply(ctx) {
         const t = ctx.locale.bind(NS)
         ctx.effect(() => ctx.locale.register(NS, 'en', EN), 'lan-drop: English dictionary')
@@ -1169,6 +1189,59 @@ window.__ModuleLoader__.load({
                   'aria-label': setupRequired ? t('nav.setupRequired') : t('nav.pendingBadge', { count }),
                 },
                 setupRequired ? '!' : count > 99 ? '99+' : String(count),
+              ),
+            ),
+          )
+        }
+
+        function IncomingNotice(props) {
+          useLocaleRevision()
+          const snapshot = useSnapshot()
+          const activePanelId = props.usePanelInfo((info) => info.activePanelId)
+          const pending = snapshot.state && Array.isArray(snapshot.state.pendingIncoming)
+            ? snapshot.state.pendingIncoming
+            : []
+          if (pending.length === 0 || activePanelId === PANEL_ID) return null
+
+          const names = []
+          const seenNames = new Set()
+          for (const item of pending) {
+            const name = item && typeof item.fromName === 'string' && item.fromName.trim()
+              ? item.fromName.trim()
+              : t('notice.unknownSender')
+            if (!seenNames.has(name)) {
+              seenNames.add(name)
+              names.push(name)
+            }
+          }
+          const locale = ctx.locale.getLocale()
+          const separator = locale && locale.active === 'zh' ? '、' : ', '
+          const label = t('notice.incoming', { name: names.join(separator) })
+          const openLabel = t('notice.open')
+          return h(
+            'div',
+            {
+              className: 'ld-incoming-layer',
+              role: 'status',
+              'aria-live': 'polite',
+              'aria-atomic': 'true',
+            },
+            h('style', null, INCOMING_CSS),
+            h(
+              'button',
+              {
+                type: 'button',
+                className: 'ld-incoming-banner',
+                title: `${label} — ${openLabel}`,
+                onClick: () => ctx.layout.selectPanel(PANEL_ID),
+              },
+              h('span', { className: 'ld-incoming-badge' }, h(Icon, { name: 'inbox', size: 17 })),
+              h('span', { className: 'ld-incoming-text' }, label),
+              h(
+                'span',
+                { className: 'ld-incoming-cta' },
+                h('span', { className: 'ld-incoming-open-label' }, openLabel),
+                h(Icon, { name: 'transfer', size: 14 }),
               ),
             ),
           )
@@ -2897,6 +2970,12 @@ window.__ModuleLoader__.load({
           order: 20,
           locale: NS,
         }, NavTrailing))
+
+        ctx.slots.inject('shell.overlay', () => ctx.slots.register({
+          name: 'shell.overlay',
+          id: 'lan-drop.incoming',
+          order: 30,
+        }, IncomingNotice))
       },
     }
   },
