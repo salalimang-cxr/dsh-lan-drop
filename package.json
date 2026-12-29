@@ -1,6 +1,6 @@
 {
   "name": "dsh-lan-drop",
-  "version": "0.0.3",
+  "version": "0.0.4",
   "description": "LanDrop — send text and files directly to other DSH devices on the same local network.",
   "license": "MIT",
   "author": "LanDrop contributors",
@@ -44,7 +44,7 @@
     "test:e2e": "node --test --test-isolation=none tests/e2e.test.mjs"
   },
   "engines": {
-    "dsh": "^0.3.0-rc.4 || ^0.4.0-rc.1"
+    "dsh": ">=0.3.0-rc.4 <0.4.0 || >=0.4.0-rc.1"
   },
   "dsh": {
     "bundle": {
