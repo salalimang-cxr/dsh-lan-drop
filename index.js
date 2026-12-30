@@ -1,4 +1,4 @@
-import { API_PREFIX } from './lib/protocol.js'
+import { API_PREFIX, apiError } from './lib/protocol.js'
 import { LanDropService } from './lib/server.js'
 
 export const inject = ['webServer']
@@ -19,6 +19,18 @@ export function apply(ctx, config) {
     : null
   const service = new LanDropService(config || {}, adapter, {
     storageDomain: ctx.get('storageDomain'),
+    pickDirectory: async (signal) => {
+      const picker = ctx.get('directoryPicker')
+      const capability = picker && typeof picker.capability === 'function' ? picker.capability() : null
+      if (!capability || capability.kind !== 'native' || typeof capability.pick !== 'function') {
+        throw apiError(
+          'DIRECTORY_PICKER_UNAVAILABLE',
+          'Folder picker is not available here. Enter the path manually.',
+          400,
+        )
+      }
+      return capability.pick(signal)
+    },
   })
 
   ctx.effect(() => {

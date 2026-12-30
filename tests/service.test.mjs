@@ -9,7 +9,7 @@ import path from 'node:path'
 import test from 'node:test'
 import { LanDropService } from '../lib/server.js'
 import { computeAvatarHash } from '../lib/identity-store.js'
-import { MAX_FILE_NAME_BYTES, safeFileName, sanitizeDisplayName } from '../lib/protocol.js'
+import { MAX_FILE_NAME_BYTES, PROTOCOL, PROTOCOL_VERSION, safeFileName, sanitizeDisplayName } from '../lib/protocol.js'
 
 const IMAGE_DATA_URL = 'data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAQAAAC1HAwCAAAAC0lEQVR42mNk+A8AAQUBAScY42YAAAAASUVORK5CYII='
 
@@ -235,6 +235,23 @@ test('files are gated by consent, streamed with integrity checks, and never esca
   assert.equal(secondReceived.name, '报告 2026.bin')
   assert.equal(path.basename(secondReceived.savedPath), '报告 2026 (1).bin')
   assert.deepEqual(await readFile(secondReceived.savedPath), secondBytes)
+
+  const movedDir = path.join(b.dir, 'moved-downloads')
+  const moved = await postJson(b, '/api/settings', { downloadDir: movedDir })
+  assert.equal(moved.status, 200, JSON.stringify(moved.body))
+  assert.equal(moved.body.state.self.downloadDir, path.resolve(movedDir))
+  const thirdBytes = randomBytes(4096)
+  const third = await sendFile(a, b.service.id, 'moved.txt', thirdBytes, 'text/plain')
+  assert.equal(third.status, 200)
+  const thirdId = third.body.transfer.id
+  await waitFor(async () => (await getState(b)).pendingIncoming.some((item) => item.id === thirdId), 'third pending file')
+  assert.equal((await postJson(b, `/api/incoming/${thirdId}/accept`)).status, 200)
+  const thirdReceived = await waitFor(async () => {
+    const state = await getState(b)
+    return state.received.find((item) => item.id === thirdId)
+  }, 'third received file')
+  assert.equal(path.dirname(thirdReceived.savedPath), path.resolve(movedDir))
+  assert.deepEqual(await readFile(thirdReceived.savedPath), thirdBytes)
 })
 
 test('a sender can cancel a waiting offer', async (t) => {
@@ -374,6 +391,276 @@ test('a custom avatar image is served by content hash and fetched by a peer', as
   await waitFor(() => b.service.getState().peers.find((item) => item.id === a.service.id && item.avatarImage === IMAGE_DATA_URL), 'avatar image fetch')
   assert.equal(peer.avatarImage, '')
   assert.equal(b.service.getState().peers.find((item) => item.id === a.service.id).avatarImage, IMAGE_DATA_URL)
+  const hash = computeAvatarHash(IMAGE_DATA_URL)
+  const clientStateA = a.service.getClientState()
+  assert.equal(clientStateA.self.avatarImage, `/__lan-drop/api/avatar?hash=${hash}`)
+  assert.equal(JSON.stringify(clientStateA).includes('data:image'), false)
+  const clientStateB = b.service.getClientState()
+  assert.equal(
+    clientStateB.peers.find((item) => item.id === a.service.id).avatarImage,
+    `/__lan-drop/api/avatar?hash=${hash}`,
+  )
+  const avatarResponse = await fetch(`${a.base}/api/avatar?hash=${hash}`)
+  assert.equal(avatarResponse.status, 200)
+  assert.equal(avatarResponse.headers.get('content-type'), 'image/png')
+  assert.deepEqual(
+    Buffer.from(await avatarResponse.arrayBuffer()),
+    Buffer.from(IMAGE_DATA_URL.split(',')[1], 'base64'),
+  )
+})
+
+test('refresh settings are validated, persisted, and returned in client state', async (t) => {
+  const instance = await startInstance(t, '刷新设置测试')
+  const initial = await getState(instance)
+  assert.deepEqual(initial.clientSettings, {
+    panelRefreshSeconds: 1,
+    idleRefreshSeconds: 30,
+  })
+  const saved = await postJson(instance, '/api/settings', {
+    panelRefreshSeconds: 3,
+    idleRefreshSeconds: 45,
+  })
+  assert.equal(saved.status, 200)
+  assert.deepEqual(saved.body.state.clientSettings, {
+    panelRefreshSeconds: 3,
+    idleRefreshSeconds: 45,
+  })
+  const invalid = await postJson(instance, '/api/settings', {
+    panelRefreshSeconds: 0,
+    idleRefreshSeconds: 30,
+  })
+  assert.equal(invalid.status, 400)
+  assert.equal(invalid.body.error.code, 'INVALID_REQUEST')
+  const after = await getState(instance)
+  assert.deepEqual(after.clientSettings, {
+    panelRefreshSeconds: 3,
+    idleRefreshSeconds: 45,
+  })
+  const local = JSON.parse(await readFile(path.join(instance.service.dataDir, 'state.json'), 'utf8'))
+  assert.equal(local.panelRefreshSeconds, 3)
+  assert.equal(local.idleRefreshSeconds, 45)
+})
+
+test('download directory can be picked, validated, changed, and persisted', async (t) => {
+  const root = await mkdtemp(path.join(os.tmpdir(), 'lan-drop-dir-test-'))
+  const initialDir = path.join(root, 'downloads')
+  let pickedDir = path.join(root, 'picked', 'nested')
+  const service = new LanDropService({
+    port: 0,
+    udpPort: 0,
+    enableDiscovery: false,
+    accessMode: 'off',
+    dataDir: path.join(root, 'data'),
+    downloadDir: initialDir,
+    displayName: '路径测试',
+  }, null, {
+    pickDirectory: async () => pickedDir,
+  })
+  await service.start()
+  assert.equal(service.fatalError, null)
+  const manager = await managementServer(service)
+  const instance = { service, base: manager.base, dir: root }
+  t.after(async () => {
+    await manager.close()
+    await service.stop()
+    await rm(root, { recursive: true, force: true })
+  })
+
+  assert.equal((await getState(instance)).self.downloadDir, path.resolve(initialDir))
+  const chosen = await postJson(instance, '/api/download-dir/pick')
+  assert.equal(chosen.status, 200)
+  assert.equal(chosen.body.ok, true)
+  assert.equal(chosen.body.path, pickedDir)
+  assert.equal((await getState(instance)).self.downloadDir, path.resolve(initialDir))
+
+  pickedDir = null
+  const cancelled = await postJson(instance, '/api/download-dir/pick')
+  assert.equal(cancelled.status, 200)
+  assert.equal(cancelled.body.path, null)
+
+  const saved = await postJson(instance, '/api/settings', { downloadDir: chosen.body.path })
+  const resolvedPicked = path.resolve(path.join(root, 'picked', 'nested'))
+  assert.equal(saved.status, 200, JSON.stringify(saved.body))
+  assert.equal(saved.body.downloadDir, resolvedPicked)
+  assert.equal(saved.body.state.self.downloadDir, resolvedPicked)
+  assert.equal(existsSync(resolvedPicked), true)
+  const local = JSON.parse(await readFile(path.join(service.dataDir, 'state.json'), 'utf8'))
+  assert.equal(local.downloadDir, resolvedPicked)
+
+  const relative = await postJson(instance, '/api/settings', { downloadDir: 'relative/path' })
+  assert.equal(relative.status, 400)
+  assert.equal(relative.body.error.code, 'INVALID_DOWNLOAD_DIR')
+  const empty = await postJson(instance, '/api/settings', { downloadDir: '   ' })
+  assert.equal(empty.status, 400)
+  assert.equal(empty.body.error.code, 'INVALID_DOWNLOAD_DIR')
+  const notFolder = path.join(root, 'not-a-folder.txt')
+  await writeFile(notFolder, 'plain file', 'utf8')
+  const unavailablePath = await postJson(instance, '/api/settings', { downloadDir: notFolder })
+  assert.equal(unavailablePath.status, 400)
+  assert.equal(unavailablePath.body.error.code, 'DOWNLOAD_DIR_UNAVAILABLE')
+  assert.equal((await getState(instance)).self.downloadDir, resolvedPicked)
+
+  service.pickDirectoryImpl = null
+  const unavailablePicker = await postJson(instance, '/api/download-dir/pick')
+  assert.equal(unavailablePicker.status, 400)
+  assert.equal(unavailablePicker.body.error.code, 'DIRECTORY_PICKER_UNAVAILABLE')
+})
+
+test('a new device id at the same address and port immediately replaces the stale peer mapping', async (t) => {
+  const instance = await startInstance(t, '地址复用测试')
+  const service = instance.service
+  service.learnPeer({ id: 'peer-old-0001', name: '旧昵称', address: '192.168.5.4', port: 53319 })
+  service.learnPeer({ id: 'peer-other-0002', name: '同 IP 不同端口', address: '192.168.5.4', port: 49002 })
+  assert.equal(service.peers.has('peer-old-0001'), true)
+
+  service.learnPeer({ id: 'peer-new-0003', name: '新昵称', address: '192.168.5.4', port: 53319 })
+  assert.equal(service.peers.has('peer-old-0001'), false)
+  assert.equal(service.peers.get('peer-new-0003')?.name, '新昵称')
+  assert.equal(service.peers.get('peer-other-0002')?.name, '同 IP 不同端口')
+
+  service.learnPeer({ id: 'peer-new-0003', name: '新昵称', address: '192.168.5.8', port: 53319 })
+  assert.equal(service.peers.get('peer-new-0003')?.address, '192.168.5.8')
+  assert.equal(service.peers.size, 2)
+})
+
+test('offers must target the receiving device id while legacy senders remain compatible', async (t) => {
+  const receiver = await startInstance(t, '目标校验测试')
+  const service = receiver.service
+  const offer = (id, targetId) => {
+    const payload = {
+      protocol: PROTOCOL,
+      version: PROTOCOL_VERSION,
+      type: 'offer',
+      id,
+      kind: 'text',
+      token: 'a'.repeat(32),
+      from: { id: 'sender-device-0001', name: '发送方', avatar: '', avatarHash: '', port: 53319 },
+      createdAt: Date.now(),
+      expiresAt: Date.now() + 60000,
+      name: '',
+      size: 5,
+      mime: 'text/plain; charset=utf-8',
+      text: 'hello',
+    }
+    if (targetId !== undefined) payload.targetId = targetId
+    return payload
+  }
+
+  assert.throws(
+    () => service.handleOffer(offer('offer-wrong-0001', 'other-device-0001'), '127.0.0.1'),
+    (error) => error && error.code === 'WRONG_RECIPIENT',
+  )
+  assert.equal(service.incoming.has('offer-wrong-0001'), false)
+  assert.equal(service.peers.size, 0)
+  assert.throws(
+    () => service.handleOffer(offer('offer-invalid-0001', 'bad'), '127.0.0.1'),
+    (error) => error && error.code === 'INVALID_REQUEST',
+  )
+
+  const matched = service.handleOffer(offer('offer-match-0001', service.id), '127.0.0.1')
+  assert.equal(matched.status, 'pending')
+  assert.equal(service.incoming.get('offer-match-0001')?.fromId, 'sender-device-0001')
+
+  const legacy = service.handleOffer(offer('offer-legacy-0001'), '127.0.0.2')
+  assert.equal(legacy.status, 'pending')
+  assert.equal(service.incoming.has('offer-legacy-0001'), true)
+
+  const peer = { id: 'peer-target-0001', name: '目标', address: '127.0.0.1', port: 53319 }
+  const out = service.createOutgoing(peer, 'text', {
+    name: '',
+    mime: 'text/plain; charset=utf-8',
+    size: 5,
+    internal: { text: 'hello' },
+  })
+  assert.equal(service.outgoingOffer(out).targetId, peer.id)
+})
+
+test('presence can take the LAN listeners offline and back online while management stays reachable', async (t) => {
+  const instance = await startInstance(t, '上下线测试', {
+    enableDiscovery: true,
+    announceIntervalMs: 60000,
+  })
+  const initial = await getState(instance)
+  assert.equal(initial.online, true)
+  const originalPort = initial.server.port
+  assert.equal((await fetch(`http://127.0.0.1:${originalPort}/lan-drop/v1/ping`)).status, 200)
+
+  const offline = await postJson(instance, '/api/presence', { online: false })
+  assert.equal(offline.status, 200)
+  assert.equal(offline.body.state.online, false)
+  assert.equal(offline.body.state.server.httpReady, false)
+  assert.equal(offline.body.state.server.discoveryReady, false)
+  const whileOffline = await getState(instance)
+  assert.equal(whileOffline.online, false)
+  await assert.rejects(() => fetch(`http://127.0.0.1:${originalPort}/lan-drop/v1/ping`))
+
+  const online = await postJson(instance, '/api/presence', { online: true })
+  assert.equal(online.status, 200)
+  assert.equal(online.body.state.online, true)
+  assert.equal(online.body.state.server.httpReady, true)
+  assert.equal(online.body.state.server.discoveryReady, true)
+  const newPort = online.body.state.server.port
+  assert.equal((await fetch(`http://127.0.0.1:${newPort}/lan-drop/v1/ping`)).status, 200)
+  const invalid = await postJson(instance, '/api/presence', { online: 'yes' })
+  assert.equal(invalid.status, 400)
+  assert.equal(invalid.body.error.code, 'INVALID_REQUEST')
+})
+
+test('the periodic prune timer pauses while offline and resumes when back online', async (t) => {
+  const instance = await startInstance(t, '离线定时器测试')
+  const service = instance.service
+  assert.ok(service.pruneTimer)
+  let pruneCalls = 0
+  const prune = service.prune.bind(service)
+  service.prune = () => {
+    pruneCalls += 1
+    return prune()
+  }
+
+  await service.setOnline(false)
+  assert.equal(service.pruneTimer, null)
+  await delay(1200)
+  assert.equal(pruneCalls, 0, 'offline must not run the periodic prune timer')
+
+  await service.setOnline(true)
+  assert.ok(service.pruneTimer)
+  await waitFor(() => pruneCalls > 0, 'prune timer resumed', 2500)
+  assert.ok(pruneCalls > 0)
+})
+
+test('going offline fails pending incoming requests and cancels outgoing transfers on that device', async (t) => {
+  const a = await startInstance(t, '离线设备 A')
+  const b = await startInstance(t, '离线设备 B')
+  seedPeer(a, b)
+  seedPeer(b, a)
+
+  const incoming = await postJson(a, '/api/outgoing/text', {
+    peerId: b.service.id,
+    text: 'pending on B',
+  })
+  assert.equal(incoming.status, 200)
+  const incomingId = incoming.body.transfer.id
+  await waitFor(
+    async () => (await getState(b)).pendingIncoming.some((item) => item.id === incomingId),
+    'pending request on B',
+  )
+
+  const outgoing = await postJson(b, '/api/outgoing/text', {
+    peerId: a.service.id,
+    text: 'outgoing from B',
+  })
+  assert.equal(outgoing.status, 200)
+  const outgoingId = outgoing.body.transfer.id
+  assert.equal(outgoing.body.transfer.status, 'waiting')
+
+  const offline = await postJson(b, '/api/presence', { online: false })
+  assert.equal(offline.status, 200)
+  const state = offline.body.state
+  assert.equal(state.pendingIncoming.length, 0)
+  assert.equal(state.outgoing.find((item) => item.id === outgoingId).status, 'canceled')
+  const failed = state.incomingFailures.find((item) => item.id === incomingId)
+  assert.ok(failed, 'expected the interrupted incoming request to appear in failures')
+  assert.equal(failed.errorCode, 'OFFLINE')
 })
 
 test('a TCP port conflict is reported and the dead endpoint is not advertised', async (t) => {
@@ -516,6 +803,13 @@ test('received files can reveal their saved location and missing or outside path
   assert.equal(opened.body.path, path.resolve(saved))
   assert.deepEqual(revealed, [path.resolve(saved)])
 
+  const nextDir = path.join(dir, 'downloads-next')
+  assert.equal(await service.setDownloadDir(nextDir), path.resolve(nextDir))
+  const openedAfterMove = await postJson(instance, '/api/received/received-1/reveal')
+  assert.equal(openedAfterMove.status, 200)
+  assert.equal(openedAfterMove.body.path, path.resolve(saved))
+  assert.equal(revealed.length, 2)
+
   await rm(saved)
   const missing = await postJson(instance, '/api/received/received-1/reveal')
   assert.equal(missing.status, 404)
@@ -539,5 +833,5 @@ test('received files can reveal their saved location and missing or outside path
   const denied = await postJson(instance, '/api/received/received-outside/reveal')
   assert.equal(denied.status, 403)
   assert.equal(denied.body.error.code, 'FILE_LOCATION_DENIED')
-  assert.equal(revealed.length, 1)
+  assert.equal(revealed.length, 2)
 })

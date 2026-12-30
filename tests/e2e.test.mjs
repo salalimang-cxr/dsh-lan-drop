@@ -333,7 +333,24 @@ test('E2E: stopping and starting the plugin entry restores the identity and rele
   assert.equal(renamed.status, 200, JSON.stringify(renamed.body))
   const image = await postJson(first, '/api/settings', { avatarImage: IMAGE_DATA_URL })
   assert.equal(image.status, 200, JSON.stringify(image.body))
-  assert.equal(image.body.state.self.avatarImage, IMAGE_DATA_URL)
+  const avatarUrl = image.body.state.self.avatarImage
+  assert.match(avatarUrl, /^\/__lan-drop\/api\/avatar\?hash=[a-f0-9]{64}$/)
+  const avatarResponse = await fetch(new URL(avatarUrl, first.base))
+  assert.equal(avatarResponse.status, 200)
+  assert.equal(avatarResponse.headers.get('content-type'), 'image/png')
+  assert.deepEqual(
+    Buffer.from(await avatarResponse.arrayBuffer()),
+    Buffer.from(IMAGE_DATA_URL.split(',')[1], 'base64'),
+  )
+  const refreshSettings = await postJson(first, '/api/settings', {
+    panelRefreshSeconds: 3,
+    idleRefreshSeconds: 45,
+  })
+  assert.equal(refreshSettings.status, 200, JSON.stringify(refreshSettings.body))
+  assert.deepEqual(refreshSettings.body.state.clientSettings, {
+    panelRefreshSeconds: 3,
+    idleRefreshSeconds: 45,
+  })
 
   const lanPing = `http://127.0.0.1:${initial.self.port}/lan-drop/v1/ping`
   assert.equal((await fetch(lanPing)).status, 200)
@@ -352,5 +369,9 @@ test('E2E: stopping and starting the plugin entry restores the identity and rele
   assert.equal(restored.self.id, originalId)
   assert.equal(restored.self.name, '重启后保留的名称')
   assert.equal(restored.self.avatar, '🦊')
-  assert.equal(restored.self.avatarImage, IMAGE_DATA_URL)
+  assert.equal(restored.self.avatarImage, avatarUrl)
+  assert.deepEqual(restored.clientSettings, {
+    panelRefreshSeconds: 3,
+    idleRefreshSeconds: 45,
+  })
 })

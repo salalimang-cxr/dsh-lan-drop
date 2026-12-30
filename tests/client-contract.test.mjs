@@ -98,10 +98,50 @@ test('the client module registers the global panel, nav entry, and complete loca
   assert.equal(overlay.options.id, 'lan-drop.incoming')
   assert.equal(typeof overlay.component, 'function')
 
-  const literalKeys = [...source.matchAll(/\bt\('([^']+)'/g)].map((match) => match[1])
+  const literalKeys = [...source.matchAll(/\bt\((['"])([^'"]+)\1/g)].map((match) => match[2])
+  assert.ok(literalKeys.length > 0, 'expected built client output to contain literal translation keys')
   const missing = [...new Set(literalKeys.filter((key) => !(key in dictionaries.en)))]
   assert.deepEqual(missing, [], `missing English keys: ${missing.join(', ')}`)
   activeLocale = 'zh'
   const missingZh = [...new Set(literalKeys.filter((key) => !(key in dictionaries.zh)))]
   assert.deepEqual(missingZh, [], `missing Chinese keys: ${missingZh.join(', ')}`)
+})
+
+test('all client inputs use a fixed 32px height and column inputs cannot flex-collapse', async () => {
+  const source = await readFile(new URL('../client.js', import.meta.url), 'utf8')
+  const base = /\.ld-input\{([^}]*)\}/.exec(source)
+  assert.ok(base)
+  assert.match(base[1], /(^|;)height:32px;/)
+  assert.doesNotMatch(base[1], /(^|;)flex:/)
+  const refresh = /\.ld-refresh-field \.ld-input\{([^}]*)\}/.exec(source)
+  assert.ok(refresh)
+  assert.match(refresh[1], /(^|;)flex:none;/)
+  assert.match(refresh[1], /(^|;)height:32px;/)
+  const dir = /\.ld-dir-row \.ld-input\{([^}]*)\}/.exec(source)
+  assert.ok(dir)
+  assert.match(dir[1], /(^|;)height:32px;/)
+})
+
+test('inputs and textareas are borderless and use a soft focus ring instead of the hard global outline', async () => {
+  const source = await readFile(new URL('../client.js', import.meta.url), 'utf8')
+  const input = /\.ld-input\{([^}]*)\}/.exec(source)
+  const textarea = /\.ld-textarea\{([^}]*)\}/.exec(source)
+  assert.ok(input)
+  assert.ok(textarea)
+  assert.match(input[1], /(^|;)border:none;/)
+  assert.match(textarea[1], /(^|;)border:none;/)
+  assert.doesNotMatch(input[1], /(^|;)border-color:/)
+  assert.doesNotMatch(textarea[1], /(^|;)border-color:/)
+  const focus = /\.ld-input:focus,\.ld-textarea:focus\{([^}]*)\}/.exec(source)
+  assert.ok(focus)
+  assert.match(focus[1], /(^|;)outline:none;/)
+  assert.doesNotMatch(focus[1], /(^|;)border-color:/)
+  assert.doesNotMatch(focus[1], /0 0 0 3px/)
+  assert.match(
+    focus[1],
+    /(^|;)box-shadow:0 0 0 1px color-mix\(in srgb,var\(--dsw-alias-brand-primary\) 8%,transparent\),0 3px 10px color-mix\(in srgb,var\(--dsw-alias-brand-primary\) 12%,transparent\);/,
+  )
+  assert.match(source, /\.ld-page \.ld-input:focus-visible,\.ld-page \.ld-textarea:focus-visible\{outline:none;\}/)
+  assert.match(input[1], /(^|;)transition:box-shadow \.2s ease;/)
+  assert.match(textarea[1], /(^|;)transition:box-shadow \.2s ease;/)
 })

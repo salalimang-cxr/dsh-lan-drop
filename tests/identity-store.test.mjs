@@ -1,17 +1,22 @@
 import assert from 'node:assert/strict'
+import { existsSync } from 'node:fs'
 import { mkdtemp, readFile, rm } from 'node:fs/promises'
 import os from 'node:os'
 import path from 'node:path'
 import test from 'node:test'
 import {
   AVATAR_CHOICES,
+  DEFAULT_IDLE_REFRESH_SECONDS,
+  DEFAULT_PANEL_REFRESH_SECONDS,
   IDENTITY_DOMAIN_NAME,
   IdentityStore,
   computeAvatarHash,
   isValidAvatarImage,
   normalizeAvatar,
   normalizeAvatarImage,
+  normalizeDownloadDir,
   normalizeIdentityRecord,
+  normalizeRefreshSeconds,
 } from '../lib/identity-store.js'
 import { LanDropService } from '../lib/server.js'
 
@@ -75,6 +80,15 @@ test('identity record normalization only accepts built-in avatars', () => {
   assert.equal(cleaned.displayName, '测试设备')
   assert.equal(cleaned.avatar, AVATAR_CHOICES[0])
   assert.equal(cleaned.accessAcknowledged, true)
+  assert.equal(cleaned.panelRefreshSeconds, DEFAULT_PANEL_REFRESH_SECONDS)
+  assert.equal(cleaned.idleRefreshSeconds, DEFAULT_IDLE_REFRESH_SECONDS)
+  assert.equal(cleaned.downloadDir, '')
+  assert.equal(normalizeDownloadDir('  C:\\Files\\LanDrop  '), 'C:\\Files\\LanDrop')
+  assert.equal(normalizeDownloadDir('bad\npath'), '')
+  assert.equal(normalizeDownloadDir('x'.repeat(4097)), '')
+  assert.equal(normalizeRefreshSeconds(0, 5), 5)
+  assert.equal(normalizeRefreshSeconds(86401, 5), 5)
+  assert.equal(normalizeRefreshSeconds(45, 5), 45)
   assert.equal(normalizeAvatar('not-an-avatar'), '')
   assert.equal(normalizeAvatar('<script>'), '')
   assert.equal(isValidAvatarImage(IMAGE_DATA_URL), true)
@@ -101,17 +115,27 @@ test('nickname, avatar, and device id survive losing the whole plugin-local data
   await first.setDisplayName('保留的昵称')
   await first.setAvatar('🐼')
   await first.setAvatarImage(IMAGE_DATA_URL)
+  await first.setClientSettings({ panelRefreshSeconds: 3, idleRefreshSeconds: 45 })
+  const sharedDownloads = path.join(root, 'shared-downloads')
+  await first.setDownloadDir(sharedDownloads)
   await first.recordTransfer('recent-peer-1')
   assert.equal(storage.records.get('self').displayName, '保留的昵称')
   assert.equal(storage.records.get('self').avatar, '🐼')
   assert.equal(storage.records.get('self').avatarImage, IMAGE_DATA_URL)
+  assert.equal(storage.records.get('self').panelRefreshSeconds, 3)
+  assert.equal(storage.records.get('self').idleRefreshSeconds, 45)
+  assert.equal(storage.records.get('self').downloadDir, path.resolve(sharedDownloads))
   assert.equal(storage.records.get('self').recentPeers[0].id, 'recent-peer-1')
   const local = JSON.parse(await readFile(path.join(firstDir, 'state.json'), 'utf8'))
   assert.equal(local.displayName, '保留的昵称')
   assert.equal(local.avatar, '🐼')
   assert.equal(local.avatarImage, IMAGE_DATA_URL)
+  assert.equal(local.panelRefreshSeconds, 3)
+  assert.equal(local.idleRefreshSeconds, 45)
+  assert.equal(local.downloadDir, path.resolve(sharedDownloads))
   await assert.rejects(() => first.setAvatar('💥'), (error) => error && error.code === 'INVALID_AVATAR')
   await assert.rejects(() => first.setAvatarImage('data:text/html;base64,PHNjcmlwdD4='), (error) => error && error.code === 'INVALID_AVATAR_IMAGE')
+  await assert.rejects(() => first.setClientSettings({ panelRefreshSeconds: 0 }), (error) => error && error.code === 'INVALID_REQUEST')
   await first.stop()
   assert.equal(storage.closed, 1)
 
@@ -124,15 +148,22 @@ test('nickname, avatar, and device id survive losing the whole plugin-local data
   assert.equal(restored.name, '保留的昵称')
   assert.equal(restored.avatar, '🐼')
   assert.equal(restored.avatarImage, IMAGE_DATA_URL)
+  assert.equal(restored.downloadDir, path.resolve(sharedDownloads))
+  assert.deepEqual(restored.clientSettings, { panelRefreshSeconds: 3, idleRefreshSeconds: 45 })
   assert.ok(restored.recentPeers.get('recent-peer-1') > 0)
   const restoredState = restored.getState()
   assert.equal(restoredState.self.name, '保留的昵称')
   assert.equal(restoredState.self.avatar, '🐼')
   assert.equal(restoredState.self.avatarImage, IMAGE_DATA_URL)
+  assert.equal(restoredState.self.downloadDir, path.resolve(sharedDownloads))
+  assert.equal(existsSync(restored.downloadDir), true)
   const newLocal = JSON.parse(await readFile(path.join(secondDir, 'state.json'), 'utf8'))
   assert.equal(newLocal.displayName, '保留的昵称')
   assert.equal(newLocal.avatar, '🐼')
   assert.equal(newLocal.avatarImage, IMAGE_DATA_URL)
+  assert.equal(newLocal.panelRefreshSeconds, 3)
+  assert.equal(newLocal.idleRefreshSeconds, 45)
+  assert.equal(newLocal.downloadDir, path.resolve(sharedDownloads))
 
   await restored.setAvatar('🐼')
   assert.equal(restored.avatar, '🐼')

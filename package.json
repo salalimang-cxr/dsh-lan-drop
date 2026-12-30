@@ -1,6 +1,6 @@
 {
   "name": "dsh-lan-drop",
-  "version": "0.0.4",
+  "version": "0.0.5",
   "description": "LanDrop — send text and files directly to other DSH devices on the same local network.",
   "license": "MIT",
   "author": "LanDrop contributors",
@@ -32,7 +32,8 @@
     "index.js",
     "client.js",
     "lib",
-    "scripts",
+    "scripts/windows-firewall-fix.ps1",
+    "scripts/windows-firewall-probe.ps1",
     "cordis.patch.yml",
     "locale/*.json",
     "README.md",
@@ -40,8 +41,14 @@
     "icon.svg"
   ],
   "scripts": {
-    "test": "node --test --test-isolation=none tests/*.test.mjs",
-    "test:e2e": "node --test --test-isolation=none tests/e2e.test.mjs"
+    "build:client": "node scripts/build-client.mjs",
+    "dev:client": "node scripts/build-client.mjs --watch",
+    "typecheck": "tsc --noEmit",
+    "format": "prettier --write \"src/client/**/*.{ts,tsx}\"",
+    "format:check": "prettier --check \"src/client/**/*.{ts,tsx}\" \".github/workflows/*.yml\"",
+    "test": "npm run build:client && node --test --test-isolation=none tests/*.test.mjs",
+    "test:e2e": "npm run build:client && node --test --test-isolation=none tests/e2e.test.mjs",
+    "prepack": "npm run build:client"
   },
   "engines": {
     "dsh": ">=0.3.0-rc.4 <0.4.0 || >=0.4.0-rc.1"
@@ -58,5 +65,13 @@
         "@deepseek-ai/dsh-client-ui-sidebar"
       ]
     }
+  },
+  "devDependencies": {
+    "@types/react": "^19.3.4",
+    "esbuild": "^0.28.2",
+    "prettier": "^3.10.3",
+    "react": "^19.3.1",
+    "react-test-renderer": "^19.3.1",
+    "typescript": "^5.9.3"
   }
 }

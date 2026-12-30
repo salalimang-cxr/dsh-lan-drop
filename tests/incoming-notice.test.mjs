@@ -156,6 +156,21 @@ test('incoming-message banner uses English copy and hides itself in the LAN Drop
   assert.ok(!english.includes('private text'))
 
   assert.equal(harness.render(pending, 'lan-drop', 'zh'), null)
+  assert.equal(
+    harness.render(
+      {
+        loading: false,
+        error: null,
+        state: {
+          online: false,
+          pendingIncoming: [{ id: 'notice-5', kind: 'text', fromName: 'Alice', text: 'private text' }],
+        },
+      },
+      null,
+      'zh',
+    ),
+    null,
+  )
   assert.equal(harness.render({ loading: false, error: null, state: { pendingIncoming: [] } }, null, 'zh'), null)
   assert.equal(harness.render({ loading: true, state: null, error: null }, null, 'zh'), null)
 })
