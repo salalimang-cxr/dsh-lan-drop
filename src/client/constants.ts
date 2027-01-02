@@ -31,3 +31,6 @@ export const AVATAR_CHOICES = [
   '🍀',
 ]
 export const AVATAR_IMAGE_MAX_CHARS = 24000
+export const CACHE_FORMAT = 'dsh-lan-drop-cache'
+export const CACHE_VERSION = 1
+export const MAX_CACHE_FILE_BYTES = 8 * 1024 * 1024

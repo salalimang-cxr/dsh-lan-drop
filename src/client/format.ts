@@ -20,6 +20,20 @@ export function formatTime(timestamp: number, locale: string): string {
     return new Date(timestamp).toLocaleTimeString()
   }
 }
+export function formatDateTime(timestamp: number, locale: string): string {
+  try {
+    return new Date(timestamp).toLocaleString(locale === 'zh' ? 'zh-CN' : 'en-US', {
+      year: 'numeric',
+      month: '2-digit',
+      day: '2-digit',
+      hour: '2-digit',
+      minute: '2-digit',
+      second: '2-digit',
+    })
+  } catch {
+    return new Date(timestamp).toLocaleString()
+  }
+}
 export function initials(name: string | null | undefined): string {
   const words = String(name || '')
     .trim()

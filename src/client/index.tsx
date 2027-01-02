@@ -8,6 +8,7 @@ import { ActiveIncomingSection, IncomingFailuresSection, IncomingNoticesSection 
 import { ReceivedSection } from './ReceivedSection'
 import { OutboxSection } from './OutboxSection'
 import { RefreshSettingsCard } from './RefreshSettingsCard'
+import { LocalDataCard } from './LocalDataCard'
 import { PresenceSwitch } from './PresenceSwitch'
 import { DEFAULT_CLIENT_SETTINGS, NS, PANEL_ID } from './constants'
 import { EN, ZH } from './locales'
@@ -241,6 +242,14 @@ export function apply(ctx: PluginContext) {
     const accessReady = access.ready === true
     const clientSettings = data?.clientSettings || DEFAULT_CLIENT_SETTINGS
     const online = data ? data.online !== false : true
+    const cache = data?.cache || {
+      file: '',
+      backupDir: '',
+      savedAt: 0,
+      lastError: null,
+      outgoingCount: 0,
+      receivedCount: 0,
+    }
     function itemLabel(item: { kind: TransferKind; name: string }) {
       return item.kind === 'text' ? (locale === 'zh' ? '文本消息' : 'a text message') : item.name
     }
@@ -677,6 +686,16 @@ export function apply(ctx: PluginContext) {
               actions={actions}
               run={run}
               showNotice={showNotice}
+            />
+            <LocalDataCard
+              t={t}
+              locale={locale}
+              cache={cache}
+              busy={busy}
+              actions={actions}
+              run={run}
+              showNotice={showNotice}
+              handleCopy={handleCopy}
             />
             <NearbySection
               peers={peers}

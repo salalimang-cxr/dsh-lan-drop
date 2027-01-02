@@ -40,7 +40,7 @@ __export(index_exports, {
   inject: () => inject
 });
 module.exports = __toCommonJS(index_exports);
-var import_react13 = __toESM(require("react"), 1);
+var import_react14 = __toESM(require("react"), 1);
 
 // src/client/AccessCard.tsx
 var import_react2 = __toESM(require("react"), 1);
@@ -139,6 +139,26 @@ var ICONS = {
       "path",
       {
         d: "M20 16v3a1 1 0 0 1-1 1H5a1 1 0 0 1-1-1v-3"
+      }
+    ]
+  ],
+  download: [
+    [
+      "path",
+      {
+        d: "M12 4v12"
+      }
+    ],
+    [
+      "path",
+      {
+        d: "m7 11 5 5 5-5"
+      }
+    ],
+    [
+      "path",
+      {
+        d: "M5 20h14"
       }
     ]
   ],
@@ -577,6 +597,20 @@ function formatTime(timestamp, locale) {
     return new Date(timestamp).toLocaleTimeString();
   }
 }
+function formatDateTime(timestamp, locale) {
+  try {
+    return new Date(timestamp).toLocaleString(locale === "zh" ? "zh-CN" : "en-US", {
+      year: "numeric",
+      month: "2-digit",
+      day: "2-digit",
+      hour: "2-digit",
+      minute: "2-digit",
+      second: "2-digit"
+    });
+  } catch {
+    return new Date(timestamp).toLocaleString();
+  }
+}
 function initials(name) {
   const words = String(name || "").trim().split(/\s+/).filter(Boolean);
   if (words.length > 1)
@@ -922,6 +956,9 @@ var AVATAR_CHOICES = [
   "🍀"
 ];
 var AVATAR_IMAGE_MAX_CHARS = 24e3;
+var CACHE_FORMAT = "dsh-lan-drop-cache";
+var CACHE_VERSION = 1;
+var MAX_CACHE_FILE_BYTES = 8 * 1024 * 1024;
 
 // src/client/avatar.ts
 function avatarImageError(code) {
@@ -1713,7 +1750,6 @@ function OutboxSection({ items, busy, locale, t, onCancel, resolveError }) {
       statusText = t("outbox.uploading", {
         progress: item.progress || 0
       });
-    else if (item.status === "sent") statusText = t("outbox.sent");
     else if (item.status === "declined") statusText = t("outbox.declined");
     else if (item.status === "canceled") statusText = t("outbox.canceled");
     else if (item.status === "expired") statusText = t("outbox.expired");
@@ -1726,9 +1762,9 @@ function OutboxSection({ items, busy, locale, t, onCancel, resolveError }) {
       });
     } else statusText = String(item.status);
     const inProgress = item.status === "preparing" || item.status === "uploading";
-    const statusClass = item.status === "failed" ? " ld-status-err" : item.status === "sent" ? " ld-status-ok" : "";
+    const statusClass = item.status === "failed" ? " ld-status-err" : "";
     const cancelKey = `cancel:${item.id}`;
-    return /* @__PURE__ */ import_react10.default.createElement("article", { className: "ld-out-item", key: item.id }, /* @__PURE__ */ import_react10.default.createElement("div", { className: "ld-out-head" }, /* @__PURE__ */ import_react10.default.createElement("span", { className: "ld-kind" }, /* @__PURE__ */ import_react10.default.createElement(Icon, { name: item.kind === "text" ? "text" : "file", size: 12 }), item.kind === "text" ? t("inbox.textKind") : t("inbox.fileKind")), /* @__PURE__ */ import_react10.default.createElement("span", { className: "ld-out-peer" }, t("outbox.to", {
+    return /* @__PURE__ */ import_react10.default.createElement("article", { className: "ld-out-item", key: item.id }, /* @__PURE__ */ import_react10.default.createElement("div", { className: "ld-out-head" }, /* @__PURE__ */ import_react10.default.createElement("span", { className: "ld-kind" }, /* @__PURE__ */ import_react10.default.createElement(Icon, { name: item.kind === "text" ? "text" : "file", size: 12 }), item.kind === "text" ? t("inbox.textKind") : t("inbox.fileKind")), item.status !== "sent" ? /* @__PURE__ */ import_react10.default.createElement("span", { className: "ld-out-status" + statusClass }, statusText) : null, /* @__PURE__ */ import_react10.default.createElement("span", { className: "ld-out-peer" }, t("outbox.to", {
       name: item.peerName
     })), /* @__PURE__ */ import_react10.default.createElement("time", { className: "ld-time" }, formatTime(item.createdAt, locale))), /* @__PURE__ */ import_react10.default.createElement("div", { className: "ld-out-name" }, item.kind === "file" ? /* @__PURE__ */ import_react10.default.createElement("span", { className: "ld-out-file" }, /* @__PURE__ */ import_react10.default.createElement(Icon, { name: "file", size: 13 }), /* @__PURE__ */ import_react10.default.createElement("strong", { title: item.name }, item.name), /* @__PURE__ */ import_react10.default.createElement("span", { className: "ld-size" }, formatBytes(item.size))) : /* @__PURE__ */ import_react10.default.createElement("span", { className: "ld-out-preview", title: item.textPreview }, item.textPreview || "—")), inProgress ? /* @__PURE__ */ import_react10.default.createElement(
       "div",
@@ -1749,7 +1785,7 @@ function OutboxSection({ items, busy, locale, t, onCancel, resolveError }) {
           }
         }
       )
-    ) : null, /* @__PURE__ */ import_react10.default.createElement("div", { className: "ld-out-foot" }, /* @__PURE__ */ import_react10.default.createElement("span", { className: "ld-out-status" + statusClass }, statusText), item.status === "waiting" ? /* @__PURE__ */ import_react10.default.createElement(
+    ) : null, item.status === "waiting" ? /* @__PURE__ */ import_react10.default.createElement("div", { className: "ld-out-foot" }, /* @__PURE__ */ import_react10.default.createElement(
       "button",
       {
         type: "button",
@@ -1758,7 +1794,7 @@ function OutboxSection({ items, busy, locale, t, onCancel, resolveError }) {
         onClick: () => onCancel(item)
       },
       t("outbox.cancel")
-    ) : null));
+    )) : null);
   })) : /* @__PURE__ */ import_react10.default.createElement("div", { className: "ld-quiet" }, /* @__PURE__ */ import_react10.default.createElement(Icon, { name: "send", size: 18 }), /* @__PURE__ */ import_react10.default.createElement("span", null, t("outbox.empty"))));
 }
 
@@ -1819,11 +1855,188 @@ function RefreshSettingsCard({ t, settings, busy, actions, run, showNotice }) {
   ))), /* @__PURE__ */ import_react11.default.createElement("div", { className: "ld-actions" }, /* @__PURE__ */ import_react11.default.createElement("button", { type: "submit", className: "ld-btn ld-btn-primary ld-btn-sm", disabled: saving }, saving ? /* @__PURE__ */ import_react11.default.createElement("span", { className: "ld-spinner", "aria-hidden": true }) : /* @__PURE__ */ import_react11.default.createElement(Icon, { name: "refresh", size: 14 }), saving ? t("common.working") : t("refresh.save")))));
 }
 
-// src/client/PresenceSwitch.tsx
+// src/client/LocalDataCard.tsx
 var import_react12 = __toESM(require("react"), 1);
+function isRecord(value) {
+  return !!value && typeof value === "object" && !Array.isArray(value);
+}
+function prepareImport(value, name) {
+  if (!isRecord(value)) throw new Error("CACHE_INVALID_FILE");
+  let data = value;
+  if (Object.prototype.hasOwnProperty.call(value, "format")) {
+    if (value.format !== CACHE_FORMAT) throw new Error("CACHE_INVALID_FILE");
+    if (value.version !== CACHE_VERSION) throw new Error("CACHE_VERSION_UNSUPPORTED");
+    data = value.data;
+  }
+  if (!isRecord(data) || typeof data.instanceId !== "string" || !data.instanceId || typeof data.displayName !== "string" || !data.displayName || typeof data.downloadDir !== "string" || !data.downloadDir) {
+    throw new Error("CACHE_INVALID_FILE");
+  }
+  return {
+    name,
+    document: value,
+    outgoing: Array.isArray(data.outgoing) ? data.outgoing.length : 0,
+    received: Array.isArray(data.received) ? data.received.length : 0
+  };
+}
+function LocalDataCard({ t, locale, cache, busy, actions, run, showNotice, handleCopy }) {
+  const [exportPath, setExportPath] = import_react12.default.useState("");
+  const [pendingImport, setPendingImport] = import_react12.default.useState(null);
+  const inputRef = import_react12.default.useRef(null);
+  const exporting = !!busy["cache-export"];
+  const importing = !!busy["cache-import"];
+  const savedLabel = cache.savedAt > 0 ? t("cache.savedAt", {
+    time: formatDateTime(cache.savedAt, locale)
+  }) : t("cache.notSaved");
+  async function selectBackup(event) {
+    const input = event.target;
+    const file = input.files && input.files[0];
+    input.value = "";
+    if (!file) return;
+    if (file.size > MAX_CACHE_FILE_BYTES) {
+      setPendingImport(null);
+      showNotice("error", t("errors.CACHE_TOO_LARGE"));
+      return;
+    }
+    try {
+      const text = await file.text();
+      let document2;
+      try {
+        document2 = JSON.parse(text);
+      } catch {
+        throw new Error("CACHE_INVALID_FILE");
+      }
+      setPendingImport(prepareImport(document2, file.name));
+    } catch (error) {
+      setPendingImport(null);
+      const code = error instanceof Error && error.message.startsWith("CACHE_") ? error.message : "CACHE_INVALID_FILE";
+      showNotice("error", t(`errors.${code}`));
+    }
+  }
+  function exportCache() {
+    void run("cache-export", async () => {
+      const body = await actions.exportCache();
+      if (typeof body.path === "string" && body.path) {
+        setExportPath(body.path);
+        showNotice("success", t("cache.exportedToast"));
+      }
+    });
+  }
+  function confirmImport() {
+    if (!pendingImport) return;
+    const pending = pendingImport;
+    void run("cache-import", async () => {
+      await actions.importCache(pending.document);
+      setPendingImport(null);
+      showNotice("success", t("cache.imported"));
+    });
+  }
+  return /* @__PURE__ */ import_react12.default.createElement("section", { className: "ld-card ld-cache", "aria-labelledby": "ld-cache-title" }, /* @__PURE__ */ import_react12.default.createElement("div", { className: "ld-card-head" }, /* @__PURE__ */ import_react12.default.createElement("div", null, /* @__PURE__ */ import_react12.default.createElement("h2", { className: "ld-h2", id: "ld-cache-title" }, t("cache.title")), /* @__PURE__ */ import_react12.default.createElement("p", { className: "ld-sub" }, t("cache.hint")))), /* @__PURE__ */ import_react12.default.createElement("div", { className: "ld-cache-grid" }, /* @__PURE__ */ import_react12.default.createElement("div", { className: "ld-cache-stat" }, /* @__PURE__ */ import_react12.default.createElement("span", { className: "ld-cache-stat-label" }, t("cache.recordsLabel")), /* @__PURE__ */ import_react12.default.createElement("strong", { className: "ld-cache-stat-value" }, t("cache.records", {
+    outgoing: cache.outgoingCount,
+    received: cache.receivedCount
+  }))), /* @__PURE__ */ import_react12.default.createElement("div", { className: "ld-cache-stat" }, /* @__PURE__ */ import_react12.default.createElement("span", { className: "ld-cache-stat-label" }, t("cache.savedLabel")), /* @__PURE__ */ import_react12.default.createElement("span", { className: "ld-cache-stat-value" }, savedLabel))), /* @__PURE__ */ import_react12.default.createElement("div", { className: "ld-cache-paths" }, /* @__PURE__ */ import_react12.default.createElement("div", { className: "ld-cache-path" }, /* @__PURE__ */ import_react12.default.createElement("span", { className: "ld-cache-path-label" }, t("cache.locationLabel")), /* @__PURE__ */ import_react12.default.createElement("code", { title: cache.file }, cache.file), /* @__PURE__ */ import_react12.default.createElement(
+    "button",
+    {
+      type: "button",
+      className: "ld-icon-btn",
+      title: t("common.copyPath"),
+      "aria-label": `${t("common.copyPath")}: ${cache.file}`,
+      onClick: () => {
+        void handleCopy(cache.file, "common.pathCopied");
+      }
+    },
+    /* @__PURE__ */ import_react12.default.createElement(Icon, { name: "copy", size: 15 })
+  )), /* @__PURE__ */ import_react12.default.createElement("div", { className: "ld-cache-path" }, /* @__PURE__ */ import_react12.default.createElement("span", { className: "ld-cache-path-label" }, t("cache.backupDirLabel")), /* @__PURE__ */ import_react12.default.createElement("code", { title: cache.backupDir }, cache.backupDir), /* @__PURE__ */ import_react12.default.createElement(
+    "button",
+    {
+      type: "button",
+      className: "ld-icon-btn",
+      title: t("common.copyPath"),
+      "aria-label": `${t("common.copyPath")}: ${cache.backupDir}`,
+      onClick: () => {
+        void handleCopy(cache.backupDir, "common.pathCopied");
+      }
+    },
+    /* @__PURE__ */ import_react12.default.createElement(Icon, { name: "copy", size: 15 })
+  ))), cache.lastError ? /* @__PURE__ */ import_react12.default.createElement("p", { className: "ld-cache-error", role: "alert" }, /* @__PURE__ */ import_react12.default.createElement(Icon, { name: "alert", size: 15 }), /* @__PURE__ */ import_react12.default.createElement("span", null, t("cache.saveFailed", {
+    error: cache.lastError
+  }))) : null, /* @__PURE__ */ import_react12.default.createElement("div", { className: "ld-actions ld-cache-actions" }, /* @__PURE__ */ import_react12.default.createElement(
+    "button",
+    {
+      type: "button",
+      className: "ld-btn ld-btn-primary ld-btn-sm",
+      disabled: exporting || importing,
+      onClick: exportCache
+    },
+    exporting ? /* @__PURE__ */ import_react12.default.createElement("span", { className: "ld-spinner", "aria-hidden": true }) : /* @__PURE__ */ import_react12.default.createElement(Icon, { name: "download", size: 14 }),
+    exporting ? t("cache.exporting") : t("cache.export")
+  ), /* @__PURE__ */ import_react12.default.createElement(
+    "button",
+    {
+      type: "button",
+      className: "ld-btn ld-btn-secondary ld-btn-sm",
+      disabled: exporting || importing,
+      onClick: () => inputRef.current?.click()
+    },
+    /* @__PURE__ */ import_react12.default.createElement(Icon, { name: "upload", size: 14 }),
+    t("cache.chooseFile")
+  ), /* @__PURE__ */ import_react12.default.createElement(
+    "input",
+    {
+      ref: inputRef,
+      className: "ld-visually-hidden",
+      type: "file",
+      accept: ".json,application/json",
+      tabIndex: -1,
+      "aria-label": t("cache.chooseFileAria"),
+      disabled: exporting || importing,
+      onChange: (event) => {
+        void selectBackup(event);
+      }
+    }
+  )), exportPath ? /* @__PURE__ */ import_react12.default.createElement("div", { className: "ld-cache-result", role: "status" }, /* @__PURE__ */ import_react12.default.createElement("div", { className: "ld-cache-result-head" }, /* @__PURE__ */ import_react12.default.createElement(Icon, { name: "check", size: 15 }), /* @__PURE__ */ import_react12.default.createElement("strong", null, t("cache.exportedTitle"))), /* @__PURE__ */ import_react12.default.createElement("div", { className: "ld-cache-path" }, /* @__PURE__ */ import_react12.default.createElement("code", { title: exportPath }, exportPath), /* @__PURE__ */ import_react12.default.createElement(
+    "button",
+    {
+      type: "button",
+      className: "ld-icon-btn",
+      title: t("common.copyPath"),
+      "aria-label": `${t("common.copyPath")}: ${exportPath}`,
+      onClick: () => {
+        void handleCopy(exportPath, "common.pathCopied");
+      }
+    },
+    /* @__PURE__ */ import_react12.default.createElement(Icon, { name: "copy", size: 15 })
+  ))) : null, pendingImport ? /* @__PURE__ */ import_react12.default.createElement("div", { className: "ld-cache-confirm", role: "group", "aria-label": t("cache.confirmLabel") }, /* @__PURE__ */ import_react12.default.createElement("strong", null, t("cache.confirmTitle", {
+    name: pendingImport.name
+  })), /* @__PURE__ */ import_react12.default.createElement("p", null, t("cache.confirmHint")), /* @__PURE__ */ import_react12.default.createElement("p", { className: "ld-cache-confirm-counts" }, t("cache.confirmCounts", {
+    outgoing: pendingImport.outgoing,
+    received: pendingImport.received
+  })), /* @__PURE__ */ import_react12.default.createElement("div", { className: "ld-actions" }, /* @__PURE__ */ import_react12.default.createElement(
+    "button",
+    {
+      type: "button",
+      className: "ld-btn ld-btn-primary ld-btn-sm",
+      disabled: importing,
+      onClick: confirmImport
+    },
+    importing ? /* @__PURE__ */ import_react12.default.createElement("span", { className: "ld-spinner", "aria-hidden": true }) : /* @__PURE__ */ import_react12.default.createElement(Icon, { name: "refresh", size: 14 }),
+    importing ? t("cache.importing") : t("cache.replace")
+  ), /* @__PURE__ */ import_react12.default.createElement(
+    "button",
+    {
+      type: "button",
+      className: "ld-btn ld-btn-secondary ld-btn-sm",
+      disabled: importing,
+      onClick: () => setPendingImport(null)
+    },
+    t("common.cancel")
+  ))) : null);
+}
+
+// src/client/PresenceSwitch.tsx
+var import_react13 = __toESM(require("react"), 1);
 function PresenceSwitch({ t, online, busy, onToggle }) {
   const label = busy ? t(online ? "presence.goingOffline" : "presence.goingOnline") : t(online ? "presence.online" : "presence.offline");
-  return /* @__PURE__ */ import_react12.default.createElement("div", { className: "ld-presence" }, /* @__PURE__ */ import_react12.default.createElement("span", { className: "ld-presence-label" + (online ? " ld-presence-label-on" : "") }, label), /* @__PURE__ */ import_react12.default.createElement(
+  return /* @__PURE__ */ import_react13.default.createElement("div", { className: "ld-presence" }, /* @__PURE__ */ import_react13.default.createElement("span", { className: "ld-presence-label" + (online ? " ld-presence-label-on" : "") }, label), /* @__PURE__ */ import_react13.default.createElement(
     "button",
     {
       type: "button",
@@ -1835,7 +2048,7 @@ function PresenceSwitch({ t, online, busy, onToggle }) {
       disabled: busy,
       onClick: onToggle
     },
-    /* @__PURE__ */ import_react12.default.createElement("span", { className: "ld-switch-knob", "aria-hidden": true })
+    /* @__PURE__ */ import_react13.default.createElement("span", { className: "ld-switch-knob", "aria-hidden": true })
   ));
 }
 
@@ -1862,7 +2075,7 @@ var EN = {
   "page.kicker": "DSH · LOCAL TRANSFER",
   "page.title": "LAN Drop",
   "page.subtitle": "Send text and files directly to other DSH devices on your local network.",
-  "page.footer": "Use on a trusted local network only. Content travels over plain HTTP on your LAN, never through the cloud. Transfer history lasts until DSH restarts.",
+  "page.footer": "Use on a trusted local network only. Content travels over plain HTTP on your LAN, never through the cloud. Profiles, settings, and transfer history are saved on this computer and restored after DSH restarts or a plugin reinstall.",
   "status.deviceTitle": "This device",
   "status.local": "THIS DEVICE",
   "status.online": "Online and discoverable",
@@ -1975,7 +2188,6 @@ var EN = {
   "outbox.preparing": "Preparing file on this device… {progress}%",
   "outbox.waiting": "Waiting for the recipient to approve…",
   "outbox.uploading": "Sending… {progress}%",
-  "outbox.sent": "Delivered",
   "outbox.declined": "Declined by the recipient",
   "outbox.failed": "Failed: {error}",
   "outbox.canceled": "Canceled",
@@ -2088,7 +2300,35 @@ var EN = {
   "refresh.idleLabel": "Refresh elsewhere (seconds)",
   "refresh.save": "Save refresh intervals",
   "refresh.saved": "Refresh intervals saved.",
-  "refresh.invalid": "Enter whole seconds between 1 and 86400."
+  "refresh.invalid": "Enter whole seconds between 1 and 86400.",
+  "cache.title": "Local data and backups",
+  "cache.hint": "Your profile, settings, sent history, and received history are saved automatically on this computer and restored after DSH restarts or the plugin is reinstalled. Export a backup to switch local caches or keep your records elsewhere.",
+  "cache.recordsLabel": "Saved history",
+  "cache.records": "{outgoing} sent · {received} received",
+  "cache.savedLabel": "Automatic save",
+  "cache.savedAt": "Last saved {time}",
+  "cache.notSaved": "Not saved yet",
+  "cache.locationLabel": "Cache file",
+  "cache.backupDirLabel": "Backup folder",
+  "cache.export": "Export backup",
+  "cache.exporting": "Exporting…",
+  "cache.chooseFile": "Restore from backup",
+  "cache.chooseFileAria": "Choose a local LAN Drop backup file",
+  "cache.exportedTitle": "Backup saved",
+  "cache.exportedToast": "Backup saved to the local backup folder.",
+  "cache.confirmLabel": "Confirm replacing local data",
+  "cache.confirmTitle": "Replace local data with “{name}”?",
+  "cache.confirmHint": "This replaces the profile, settings, sent history, and received history on this device. Your current data is backed up first. Actual received files are not copied, and unfinished transfers are not restored.",
+  "cache.confirmCounts": "Backup contains {outgoing} sent and {received} received records.",
+  "cache.replace": "Replace local data",
+  "cache.importing": "Replacing…",
+  "cache.imported": "Local data replaced. Your previous data was backed up first.",
+  "cache.saveFailed": "Automatic save failed: {error}",
+  "errors.CACHE_INVALID_FILE": "That file is not a valid LAN Drop backup.",
+  "errors.CACHE_VERSION_UNSUPPORTED": "That backup is from an unsupported LAN Drop version.",
+  "errors.CACHE_BUSY": "Finish or cancel active transfers before replacing local data.",
+  "errors.CACHE_TOO_LARGE": "That backup file is too large.",
+  "errors.PAYLOAD_TOO_LARGE": "That file is too large to import."
 };
 var ZH = {
   "nav.title": "局域网快传",
@@ -2112,7 +2352,7 @@ var ZH = {
   "page.kicker": "DSH · 局域网互传",
   "page.title": "局域网快传",
   "page.subtitle": "在当前局域网内的 DSH 设备之间，直接发送文本和文件。",
-  "page.footer": "仅在可信的局域网中使用：内容通过本机 HTTP 明文传输，不经过云端；传输记录只保留到 DSH 重启。",
+  "page.footer": "仅在可信的局域网中使用：内容通过本机 HTTP 明文传输，不经过云端；昵称、设置和传输记录保存在本机，DSH 重启或插件卸载重装后仍可恢复。",
   "status.deviceTitle": "本机",
   "status.local": "本机",
   "status.online": "在线，可被发现",
@@ -2225,7 +2465,6 @@ var ZH = {
   "outbox.preparing": "正在本机准备文件… {progress}%",
   "outbox.waiting": "等待对方确认…",
   "outbox.uploading": "正在传输… {progress}%",
-  "outbox.sent": "已送达",
   "outbox.declined": "对方已拒绝",
   "outbox.failed": "发送失败：{error}",
   "outbox.canceled": "已取消",
@@ -2338,7 +2577,35 @@ var ZH = {
   "refresh.idleLabel": "其他时候刷新间隔（秒）",
   "refresh.save": "保存刷新间隔",
   "refresh.saved": "刷新间隔已保存。",
-  "refresh.invalid": "请输入 1 到 86400 之间的整数秒。"
+  "refresh.invalid": "请输入 1 到 86400 之间的整数秒。",
+  "cache.title": "本地数据与备份",
+  "cache.hint": "昵称、设置、发送记录和接收记录会自动保存在这台电脑上，DSH 重启或插件卸载重装后都会恢复。可以导出备份，用来换用另一份本地缓存，或在别处留存记录。",
+  "cache.recordsLabel": "已保存的记录",
+  "cache.records": "发送 {outgoing} 条 · 接收 {received} 条",
+  "cache.savedLabel": "自动保存",
+  "cache.savedAt": "最近保存：{time}",
+  "cache.notSaved": "尚未保存",
+  "cache.locationLabel": "缓存文件",
+  "cache.backupDirLabel": "备份文件夹",
+  "cache.export": "导出备份",
+  "cache.exporting": "正在导出…",
+  "cache.chooseFile": "从本地备份恢复",
+  "cache.chooseFileAria": "选择本地局域网快传备份文件",
+  "cache.exportedTitle": "备份已保存",
+  "cache.exportedToast": "备份已保存到本地备份文件夹。",
+  "cache.confirmLabel": "确认替换本地数据",
+  "cache.confirmTitle": "用「{name}」替换本地数据？",
+  "cache.confirmHint": "这会替换本机的昵称、设置、发送记录和接收记录。当前数据会先自动备份。实际的已接收文件不会被复制，未完成的传输也不会恢复。",
+  "cache.confirmCounts": "备份包含 {outgoing} 条发送记录和 {received} 条接收记录。",
+  "cache.replace": "确认替换",
+  "cache.importing": "正在替换…",
+  "cache.imported": "本地数据已替换，替换前的数据已自动备份。",
+  "cache.saveFailed": "自动保存失败：{error}",
+  "errors.CACHE_INVALID_FILE": "这个文件不是有效的局域网快传备份。",
+  "errors.CACHE_VERSION_UNSUPPORTED": "这个备份来自当前不支持的局域网快传版本。",
+  "errors.CACHE_BUSY": "请先完成或取消正在进行的传输，再替换本地数据。",
+  "errors.CACHE_TOO_LARGE": "这个备份文件太大。",
+  "errors.PAYLOAD_TOO_LARGE": "文件太大，无法导入。"
 };
 
 // src/client/styles.ts
@@ -2550,16 +2817,15 @@ var PAGE_CSS = `
       .ld-saved-path{display:block;max-width:100%;margin-top:4px;padding:5px 7px;border-radius:6px;background:var(--dsw-alias-bg-layer-2);color:var(--dsw-alias-label-secondary);font-size:10.5px;line-height:1.45;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;}
       .ld-outbox-list{display:grid;grid-template-columns:repeat(auto-fill,minmax(270px,1fr));gap:10px;}
       .ld-out-item{min-width:0;padding:12px;border:1px solid var(--dsw-alias-border-l1);border-radius:12px;background:var(--dsw-alias-bg-base);}
-      .ld-out-head{display:flex;align-items:center;gap:8px;min-width:0;}
-      .ld-out-peer{font-size:11.5px;color:var(--dsw-alias-label-secondary);min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;flex:1;}
+      .ld-out-head{display:flex;align-items:center;flex-wrap:wrap;gap:8px;min-width:0;}
+      .ld-out-peer{font-size:11.5px;color:var(--dsw-alias-label-secondary);min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;flex:1 1 72px;}
       .ld-out-name{margin-top:8px;font-size:12.5px;min-width:0;}
       .ld-out-name strong{font-size:12.5px;font-weight:600;overflow-wrap:anywhere;}
       .ld-out-file{display:flex;align-items:center;gap:6px;min-width:0;flex-wrap:wrap;}
       .ld-out-preview{display:block;color:var(--dsw-alias-label-primary);overflow:hidden;text-overflow:ellipsis;white-space:nowrap;}
       .ld-size{color:var(--dsw-alias-label-secondary);font-size:11px;flex:none;}
-      .ld-out-foot{display:flex;align-items:center;justify-content:space-between;gap:8px;margin-top:9px;min-height:20px;}
-      .ld-out-status{font-size:11.5px;color:var(--dsw-alias-label-secondary);overflow-wrap:anywhere;line-height:1.45;}
-      .ld-status-ok{color:var(--dsw-alias-state-success-primary);}
+      .ld-out-foot{display:flex;align-items:center;justify-content:flex-end;gap:8px;margin-top:9px;}
+      .ld-out-status{font-size:11.5px;color:var(--dsw-alias-label-secondary);overflow-wrap:anywhere;line-height:1.45;min-width:0;}
       .ld-status-err{color:var(--dsw-alias-state-error-primary);}
       .ld-page-center{display:flex;flex-direction:column;align-items:center;justify-content:center;gap:10px;padding:32px;text-align:center;}
       .ld-page-center h2{margin:2px 0 0;font-size:18px;}
@@ -2592,6 +2858,24 @@ var PAGE_CSS = `
       .ld-refresh-grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(200px,1fr));gap:12px;}
       .ld-refresh-field{display:flex;flex-direction:column;gap:6px;font-size:12.5px;color:var(--dsw-alias-label-secondary);}
       .ld-refresh-field .ld-input{flex:none;width:100%;max-width:none;height:32px;}
+      .ld-cache-grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(210px,1fr));gap:10px;}
+      .ld-cache-stat{min-width:0;display:flex;flex-direction:column;gap:4px;padding:10px 12px;border:1px solid var(--dsw-alias-border-l1);border-radius:12px;background:var(--dsw-alias-bg-layer-2);}
+      .ld-cache-stat-label{color:var(--dsw-alias-label-secondary);font-size:11.5px;font-weight:600;}
+      .ld-cache-stat-value{color:var(--dsw-alias-label-primary);font-size:12.5px;font-weight:650;line-height:1.5;overflow-wrap:anywhere;}
+      .ld-cache-paths{display:flex;flex-direction:column;gap:5px;margin-top:12px;}
+      .ld-cache-path{display:flex;align-items:center;gap:6px;min-width:0;}
+      .ld-cache-path-label{flex:none;color:var(--dsw-alias-label-secondary);font-size:11.5px;font-weight:600;}
+      .ld-cache-path code{flex:1;min-width:0;color:var(--dsw-alias-label-secondary);font-size:11.5px;line-height:1.55;overflow-wrap:anywhere;}
+      .ld-cache-error{display:flex;align-items:flex-start;gap:7px;margin:10px 0 0;padding:9px 11px;border:1px solid color-mix(in srgb,var(--dsw-alias-state-error-primary) 35%,var(--dsw-alias-border-l1));border-radius:10px;background:color-mix(in srgb,var(--dsw-alias-state-error-primary) 7%,var(--dsw-alias-bg-layer-1));color:var(--dsw-alias-state-error-primary);font-size:12px;line-height:1.5;}
+      .ld-cache-error>.ld-icon{margin-top:2px;}
+      .ld-cache-actions{margin-top:12px;}
+      .ld-cache-result,.ld-cache-confirm{margin-top:12px;padding:11px 12px;border:1px solid var(--dsw-alias-border-l1);border-radius:12px;background:var(--dsw-alias-bg-layer-2);}
+      .ld-cache-result-head{display:flex;align-items:center;gap:6px;margin-bottom:4px;color:var(--dsw-alias-state-success-primary);font-size:12px;font-weight:650;}
+      .ld-cache-confirm{display:flex;flex-direction:column;gap:5px;border-color:color-mix(in srgb,var(--dsw-alias-brand-primary) 34%,var(--dsw-alias-border-l1));}
+      .ld-cache-confirm strong{font-size:12.5px;font-weight:650;overflow-wrap:anywhere;}
+      .ld-cache-confirm p{margin:0;color:var(--dsw-alias-label-secondary);font-size:12px;line-height:1.55;}
+      .ld-cache-confirm .ld-cache-confirm-counts{color:var(--dsw-alias-label-primary);font-weight:600;}
+      .ld-cache-confirm .ld-actions{margin-top:5px;}
       .ld-visually-hidden{position:absolute!important;width:1px!important;height:1px!important;padding:0!important;margin:-1px!important;overflow:hidden!important;clip:rect(0,0,0,0)!important;white-space:nowrap!important;border:0!important;}
       @keyframes ld-spin{to{transform:rotate(360deg)}}
       @container (max-width:860px){
@@ -2827,7 +3111,9 @@ function createActions(store) {
     accept: (id) => post(`/api/incoming/${encodeURIComponent(id)}/accept`),
     decline: (id) => post(`/api/incoming/${encodeURIComponent(id)}/decline`),
     cancel: (id) => post(`/api/outgoing/${encodeURIComponent(id)}/cancel`),
-    revealReceived: (id) => post(`/api/received/${encodeURIComponent(id)}/reveal`)
+    revealReceived: (id) => post(`/api/received/${encodeURIComponent(id)}/reveal`),
+    exportCache: () => post("/api/cache/export"),
+    importCache: (document2) => post("/api/cache/import", { document: document2 })
   };
 }
 
@@ -2964,12 +3250,12 @@ function apply(ctx) {
   const actions = createActions(store);
   const poller = createClientPoller(store);
   function useLocaleRevision() {
-    const [, rerender] = import_react13.default.useReducer((value) => value + 1, 0);
-    import_react13.default.useEffect(() => ctx.locale.subscribe(rerender), []);
+    const [, rerender] = import_react14.default.useReducer((value) => value + 1, 0);
+    import_react14.default.useEffect(() => ctx.locale.subscribe(rerender), []);
   }
   function useSnapshot() {
-    const [snapshot, setSnapshot] = import_react13.default.useState(() => store.get());
-    import_react13.default.useEffect(() => store.subscribe(setSnapshot), []);
+    const [snapshot, setSnapshot] = import_react14.default.useState(() => store.get());
+    import_react14.default.useEffect(() => store.subscribe(setSnapshot), []);
     return snapshot;
   }
   function warnText(error, port, scope) {
@@ -3028,7 +3314,7 @@ function apply(ctx) {
     };
   }, "lan-drop: state polling");
   function NavIcon({ size }) {
-    return /* @__PURE__ */ import_react13.default.createElement(Icon, { name: "transfer", size: size || 18, strokeWidth: 1.9 });
+    return /* @__PURE__ */ import_react14.default.createElement(Icon, { name: "transfer", size: size || 18, strokeWidth: 1.9 });
   }
   function NavTrailing({ wide }) {
     useLocaleRevision();
@@ -3038,7 +3324,7 @@ function apply(ctx) {
     const count = state ? state.pendingIncoming.length : 0;
     const setupRequired = state !== null && state.access.ready !== true;
     if (!count && !setupRequired) return null;
-    return /* @__PURE__ */ import_react13.default.createElement(import_react13.default.Fragment, null, /* @__PURE__ */ import_react13.default.createElement("style", null, BADGE_CSS), /* @__PURE__ */ import_react13.default.createElement("span", { className: "ld-nav-trailing" + (wide ? "" : " ld-nav-trailing-collapsed") }, /* @__PURE__ */ import_react13.default.createElement(
+    return /* @__PURE__ */ import_react14.default.createElement(import_react14.default.Fragment, null, /* @__PURE__ */ import_react14.default.createElement("style", null, BADGE_CSS), /* @__PURE__ */ import_react14.default.createElement("span", { className: "ld-nav-trailing" + (wide ? "" : " ld-nav-trailing-collapsed") }, /* @__PURE__ */ import_react14.default.createElement(
       "span",
       {
         className: "ld-nav-badge" + (setupRequired ? " ld-nav-badge-warn" : ""),
@@ -3075,7 +3361,7 @@ function apply(ctx) {
       name: names.join(separator)
     });
     const openLabel = t("notice.open");
-    return /* @__PURE__ */ import_react13.default.createElement("div", { className: "ld-incoming-layer", role: "status", "aria-live": "polite", "aria-atomic": "true" }, /* @__PURE__ */ import_react13.default.createElement("style", null, INCOMING_CSS), /* @__PURE__ */ import_react13.default.createElement(
+    return /* @__PURE__ */ import_react14.default.createElement("div", { className: "ld-incoming-layer", role: "status", "aria-live": "polite", "aria-atomic": "true" }, /* @__PURE__ */ import_react14.default.createElement("style", null, INCOMING_CSS), /* @__PURE__ */ import_react14.default.createElement(
       "button",
       {
         type: "button",
@@ -3083,29 +3369,29 @@ function apply(ctx) {
         title: `${label} — ${openLabel}`,
         onClick: () => ctx.layout.selectPanel(PANEL_ID)
       },
-      /* @__PURE__ */ import_react13.default.createElement("span", { className: "ld-incoming-badge" }, /* @__PURE__ */ import_react13.default.createElement(Icon, { name: "inbox", size: 17 })),
-      /* @__PURE__ */ import_react13.default.createElement("span", { className: "ld-incoming-text" }, label),
-      /* @__PURE__ */ import_react13.default.createElement("span", { className: "ld-incoming-cta" }, /* @__PURE__ */ import_react13.default.createElement("span", { className: "ld-incoming-open-label" }, openLabel), /* @__PURE__ */ import_react13.default.createElement(Icon, { name: "transfer", size: 14 }))
+      /* @__PURE__ */ import_react14.default.createElement("span", { className: "ld-incoming-badge" }, /* @__PURE__ */ import_react14.default.createElement(Icon, { name: "inbox", size: 17 })),
+      /* @__PURE__ */ import_react14.default.createElement("span", { className: "ld-incoming-text" }, label),
+      /* @__PURE__ */ import_react14.default.createElement("span", { className: "ld-incoming-cta" }, /* @__PURE__ */ import_react14.default.createElement("span", { className: "ld-incoming-open-label" }, openLabel), /* @__PURE__ */ import_react14.default.createElement(Icon, { name: "transfer", size: 14 }))
     ));
   }
   function LanDropPage(props) {
     useLocaleRevision();
     const snapshot = useSnapshot();
     const activePanelId = props.usePanelInfo((info) => info.activePanelId);
-    import_react13.default.useEffect(() => {
+    import_react14.default.useEffect(() => {
       poller.setPanelActive(activePanelId === PANEL_ID);
       return () => poller.setPanelActive(false);
     }, [activePanelId]);
     const data = snapshot.state;
     const locale = ctx.locale.getLocale().active;
-    const [targetId, setTargetId] = import_react13.default.useState("");
-    const [busy, setBusy] = import_react13.default.useState({});
-    const busyRef = import_react13.default.useRef({});
-    const [notice, setNotice] = import_react13.default.useState(null);
-    const noticeSeq = import_react13.default.useRef(0);
-    const [announcement, setAnnouncement] = import_react13.default.useState(null);
-    const liveSeq = import_react13.default.useRef(0);
-    const liveRef = import_react13.default.useRef(null);
+    const [targetId, setTargetId] = import_react14.default.useState("");
+    const [busy, setBusy] = import_react14.default.useState({});
+    const busyRef = import_react14.default.useRef({});
+    const [notice, setNotice] = import_react14.default.useState(null);
+    const noticeSeq = import_react14.default.useRef(0);
+    const [announcement, setAnnouncement] = import_react14.default.useState(null);
+    const liveSeq = import_react14.default.useRef(0);
+    const liveRef = import_react14.default.useRef(null);
     const peers = data ? data.peers || [] : [];
     const selectedPeer = peers.find((peer) => peer.id === targetId) || null;
     const pending = data ? data.pendingIncoming || [] : [];
@@ -3123,6 +3409,14 @@ function apply(ctx) {
     const accessReady = access.ready === true;
     const clientSettings = data?.clientSettings || DEFAULT_CLIENT_SETTINGS;
     const online = data ? data.online !== false : true;
+    const cache = data?.cache || {
+      file: "",
+      backupDir: "",
+      savedAt: 0,
+      lastError: null,
+      outgoingCount: 0,
+      receivedCount: 0
+    };
     function itemLabel(item) {
       return item.kind === "text" ? locale === "zh" ? "文本消息" : "a text message" : item.name;
     }
@@ -3132,10 +3426,10 @@ function apply(ctx) {
         item: itemLabel(item)
       });
     }
-    import_react13.default.useEffect(() => {
+    import_react14.default.useEffect(() => {
       if (targetId && !peers.some((peer) => peer.id === targetId)) setTargetId("");
     }, [targetId, peers]);
-    import_react13.default.useEffect(() => {
+    import_react14.default.useEffect(() => {
       if (!notice) return void 0;
       const timer = window.setTimeout(
         () => {
@@ -3145,7 +3439,7 @@ function apply(ctx) {
       );
       return () => window.clearTimeout(timer);
     }, [notice]);
-    import_react13.default.useEffect(() => {
+    import_react14.default.useEffect(() => {
       if (!data) return;
       const seen = liveRef.current;
       if (!seen) {
@@ -3341,12 +3635,12 @@ function apply(ctx) {
       });
     }
     if (snapshot.loading && !data) {
-      return /* @__PURE__ */ import_react13.default.createElement("div", { className: "ld-page ld-page-center" }, /* @__PURE__ */ import_react13.default.createElement("style", null, PAGE_CSS), /* @__PURE__ */ import_react13.default.createElement("span", { className: "ld-spinner ld-spinner-lg", "aria-hidden": true }), /* @__PURE__ */ import_react13.default.createElement("p", null, t("common.loading")));
+      return /* @__PURE__ */ import_react14.default.createElement("div", { className: "ld-page ld-page-center" }, /* @__PURE__ */ import_react14.default.createElement("style", null, PAGE_CSS), /* @__PURE__ */ import_react14.default.createElement("span", { className: "ld-spinner ld-spinner-lg", "aria-hidden": true }), /* @__PURE__ */ import_react14.default.createElement("p", null, t("common.loading")));
     }
     if (!data) {
-      return /* @__PURE__ */ import_react13.default.createElement("div", { className: "ld-page ld-page-center" }, /* @__PURE__ */ import_react13.default.createElement("style", null, PAGE_CSS), /* @__PURE__ */ import_react13.default.createElement(Icon, { name: "alert", size: 26 }), /* @__PURE__ */ import_react13.default.createElement("h2", null, t("page.title")), /* @__PURE__ */ import_react13.default.createElement("p", null, t("common.connectionError", {
+      return /* @__PURE__ */ import_react14.default.createElement("div", { className: "ld-page ld-page-center" }, /* @__PURE__ */ import_react14.default.createElement("style", null, PAGE_CSS), /* @__PURE__ */ import_react14.default.createElement(Icon, { name: "alert", size: 26 }), /* @__PURE__ */ import_react14.default.createElement("h2", null, t("page.title")), /* @__PURE__ */ import_react14.default.createElement("p", null, t("common.connectionError", {
         error: snapshot.error ? snapshot.error.message : t("common.unknownError")
-      })), /* @__PURE__ */ import_react13.default.createElement(
+      })), /* @__PURE__ */ import_react14.default.createElement(
         "button",
         {
           type: "button",
@@ -3356,7 +3650,7 @@ function apply(ctx) {
             void run("retry", () => store.refresh());
           }
         },
-        !!busy.retry ? /* @__PURE__ */ import_react13.default.createElement("span", { className: "ld-spinner", "aria-hidden": true }) : /* @__PURE__ */ import_react13.default.createElement(Icon, { name: "refresh", size: 14 }),
+        !!busy.retry ? /* @__PURE__ */ import_react14.default.createElement("span", { className: "ld-spinner", "aria-hidden": true }) : /* @__PURE__ */ import_react14.default.createElement(Icon, { name: "refresh", size: 14 }),
         t("common.retry")
       ));
     }
@@ -3384,17 +3678,17 @@ function apply(ctx) {
         })
       );
     }
-    const warningsNode = warnings.length > 0 ? /* @__PURE__ */ import_react13.default.createElement("section", { className: "ld-warnings", role: "alert" }, warnings.map((message, index) => /* @__PURE__ */ import_react13.default.createElement("div", { className: "ld-warning", key: index }, /* @__PURE__ */ import_react13.default.createElement(Icon, { name: "alert", size: 17 }), /* @__PURE__ */ import_react13.default.createElement("p", null, message)))) : null;
-    const noticeNode = notice ? /* @__PURE__ */ import_react13.default.createElement(
+    const warningsNode = warnings.length > 0 ? /* @__PURE__ */ import_react14.default.createElement("section", { className: "ld-warnings", role: "alert" }, warnings.map((message, index) => /* @__PURE__ */ import_react14.default.createElement("div", { className: "ld-warning", key: index }, /* @__PURE__ */ import_react14.default.createElement(Icon, { name: "alert", size: 17 }), /* @__PURE__ */ import_react14.default.createElement("p", null, message)))) : null;
+    const noticeNode = notice ? /* @__PURE__ */ import_react14.default.createElement(
       "div",
       {
         className: `ld-notice ld-notice-${notice.kind}`,
         role: notice.kind === "error" ? "alert" : "status",
         "aria-live": notice.kind === "error" ? "assertive" : "polite"
       },
-      /* @__PURE__ */ import_react13.default.createElement(Icon, { name: notice.kind === "error" ? "alert" : notice.kind === "success" ? "check" : "transfer", size: 17 }),
-      /* @__PURE__ */ import_react13.default.createElement("span", { className: "ld-notice-text" }, notice.text),
-      /* @__PURE__ */ import_react13.default.createElement(
+      /* @__PURE__ */ import_react14.default.createElement(Icon, { name: notice.kind === "error" ? "alert" : notice.kind === "success" ? "check" : "transfer", size: 17 }),
+      /* @__PURE__ */ import_react14.default.createElement("span", { className: "ld-notice-text" }, notice.text),
+      /* @__PURE__ */ import_react14.default.createElement(
         "button",
         {
           type: "button",
@@ -3403,10 +3697,10 @@ function apply(ctx) {
           title: t("common.dismiss"),
           onClick: () => setNotice(null)
         },
-        /* @__PURE__ */ import_react13.default.createElement(Icon, { name: "x", size: 14 })
+        /* @__PURE__ */ import_react14.default.createElement(Icon, { name: "x", size: 14 })
       )
     ) : null;
-    const receiveTopNode = /* @__PURE__ */ import_react13.default.createElement("div", { className: "ld-receive-top" }, /* @__PURE__ */ import_react13.default.createElement(
+    const receiveTopNode = /* @__PURE__ */ import_react14.default.createElement("div", { className: "ld-receive-top" }, /* @__PURE__ */ import_react14.default.createElement(
       PendingSection,
       {
         pending,
@@ -3417,8 +3711,8 @@ function apply(ctx) {
         onAccept: acceptIncoming,
         onDecline: declineIncoming
       }
-    ), /* @__PURE__ */ import_react13.default.createElement(ActiveIncomingSection, { items: activeIncoming, t }), /* @__PURE__ */ import_react13.default.createElement(IncomingNoticesSection, { items: incomingNotices, noticeText, t }), /* @__PURE__ */ import_react13.default.createElement(IncomingFailuresSection, { items: incomingFailures, t, resolveError: (error) => errorText(error, data) }));
-    const workspaceNode = /* @__PURE__ */ import_react13.default.createElement("div", { className: "ld-workspace" }, /* @__PURE__ */ import_react13.default.createElement(
+    ), /* @__PURE__ */ import_react14.default.createElement(ActiveIncomingSection, { items: activeIncoming, t }), /* @__PURE__ */ import_react14.default.createElement(IncomingNoticesSection, { items: incomingNotices, noticeText, t }), /* @__PURE__ */ import_react14.default.createElement(IncomingFailuresSection, { items: incomingFailures, t, resolveError: (error) => errorText(error, data) }));
+    const workspaceNode = /* @__PURE__ */ import_react14.default.createElement("div", { className: "ld-workspace" }, /* @__PURE__ */ import_react14.default.createElement(
       SendSection,
       {
         t,
@@ -3431,7 +3725,7 @@ function apply(ctx) {
         run,
         showNotice
       }
-    ), /* @__PURE__ */ import_react13.default.createElement("div", { className: "ld-workspace-receive" }, receiveTopNode, /* @__PURE__ */ import_react13.default.createElement(
+    ), /* @__PURE__ */ import_react14.default.createElement("div", { className: "ld-workspace-receive" }, receiveTopNode, /* @__PURE__ */ import_react14.default.createElement(
       ReceivedSection,
       {
         items: received,
@@ -3441,7 +3735,7 @@ function apply(ctx) {
         handleCopy,
         onReveal: revealReceived
       }
-    )), /* @__PURE__ */ import_react13.default.createElement(
+    )), /* @__PURE__ */ import_react14.default.createElement(
       OutboxSection,
       {
         items: outgoing,
@@ -3452,7 +3746,7 @@ function apply(ctx) {
         resolveError: (error) => errorText(error, data)
       }
     ));
-    return /* @__PURE__ */ import_react13.default.createElement(
+    return /* @__PURE__ */ import_react14.default.createElement(
       "div",
       {
         className: "ld-page",
@@ -3465,9 +3759,9 @@ function apply(ctx) {
           if (types && Array.from(types).includes("Files")) event.preventDefault();
         }
       },
-      /* @__PURE__ */ import_react13.default.createElement("style", null, PAGE_CSS),
-      /* @__PURE__ */ import_react13.default.createElement("div", { className: "ld-visually-hidden", role: "status", "aria-live": "polite", "aria-atomic": "true" }, announcement ? /* @__PURE__ */ import_react13.default.createElement("span", { key: announcement.id }, announcement.text) : null),
-      /* @__PURE__ */ import_react13.default.createElement("div", { className: "ld-shell" }, /* @__PURE__ */ import_react13.default.createElement("header", { className: "ld-header" }, /* @__PURE__ */ import_react13.default.createElement("div", null, /* @__PURE__ */ import_react13.default.createElement("div", { className: "ld-kicker" }, t("page.kicker")), /* @__PURE__ */ import_react13.default.createElement("div", { className: "ld-title-row" }, /* @__PURE__ */ import_react13.default.createElement("h1", { className: "ld-title" }, t("page.title")), /* @__PURE__ */ import_react13.default.createElement("p", { className: "ld-subtitle" }, t("page.subtitle")))), /* @__PURE__ */ import_react13.default.createElement(
+      /* @__PURE__ */ import_react14.default.createElement("style", null, PAGE_CSS),
+      /* @__PURE__ */ import_react14.default.createElement("div", { className: "ld-visually-hidden", role: "status", "aria-live": "polite", "aria-atomic": "true" }, announcement ? /* @__PURE__ */ import_react14.default.createElement("span", { key: announcement.id }, announcement.text) : null),
+      /* @__PURE__ */ import_react14.default.createElement("div", { className: "ld-shell" }, /* @__PURE__ */ import_react14.default.createElement("header", { className: "ld-header" }, /* @__PURE__ */ import_react14.default.createElement("div", null, /* @__PURE__ */ import_react14.default.createElement("div", { className: "ld-kicker" }, t("page.kicker")), /* @__PURE__ */ import_react14.default.createElement("div", { className: "ld-title-row" }, /* @__PURE__ */ import_react14.default.createElement("h1", { className: "ld-title" }, t("page.title")), /* @__PURE__ */ import_react14.default.createElement("p", { className: "ld-subtitle" }, t("page.subtitle")))), /* @__PURE__ */ import_react14.default.createElement(
         PresenceSwitch,
         {
           t,
@@ -3483,7 +3777,7 @@ function apply(ctx) {
             );
           }
         }
-      )), !online ? /* @__PURE__ */ import_react13.default.createElement("section", { className: "ld-offline-banner", role: "status" }, /* @__PURE__ */ import_react13.default.createElement(Icon, { name: "lock", size: 18 }), /* @__PURE__ */ import_react13.default.createElement("div", null, /* @__PURE__ */ import_react13.default.createElement("strong", null, t("presence.offlineTitle")), /* @__PURE__ */ import_react13.default.createElement("p", null, t("presence.offlineBody")))) : null, noticeNode, /* @__PURE__ */ import_react13.default.createElement("div", { className: "ld-panel-body" + (online ? "" : " ld-panel-body-offline"), inert: !online }, warningsNode, /* @__PURE__ */ import_react13.default.createElement(
+      )), !online ? /* @__PURE__ */ import_react14.default.createElement("section", { className: "ld-offline-banner", role: "status" }, /* @__PURE__ */ import_react14.default.createElement(Icon, { name: "lock", size: 18 }), /* @__PURE__ */ import_react14.default.createElement("div", null, /* @__PURE__ */ import_react14.default.createElement("strong", null, t("presence.offlineTitle")), /* @__PURE__ */ import_react14.default.createElement("p", null, t("presence.offlineBody")))) : null, noticeNode, /* @__PURE__ */ import_react14.default.createElement("div", { className: "ld-panel-body" + (online ? "" : " ld-panel-body-offline"), inert: !online }, warningsNode, /* @__PURE__ */ import_react14.default.createElement(
         AccessCard,
         {
           access,
@@ -3494,7 +3788,7 @@ function apply(ctx) {
           showNotice,
           t
         }
-      ), /* @__PURE__ */ import_react13.default.createElement(
+      ), /* @__PURE__ */ import_react14.default.createElement(
         SelfCard,
         {
           self,
@@ -3506,7 +3800,7 @@ function apply(ctx) {
           showNotice,
           handleCopy
         }
-      ), /* @__PURE__ */ import_react13.default.createElement(
+      ), /* @__PURE__ */ import_react14.default.createElement(
         RefreshSettingsCard,
         {
           t,
@@ -3516,7 +3810,19 @@ function apply(ctx) {
           run,
           showNotice
         }
-      ), /* @__PURE__ */ import_react13.default.createElement(
+      ), /* @__PURE__ */ import_react14.default.createElement(
+        LocalDataCard,
+        {
+          t,
+          locale,
+          cache,
+          busy,
+          actions,
+          run,
+          showNotice,
+          handleCopy
+        }
+      ), /* @__PURE__ */ import_react14.default.createElement(
         NearbySection,
         {
           peers,
@@ -3528,7 +3834,7 @@ function apply(ctx) {
           onRefresh: refreshPeers,
           onSelectPeer: setTargetId
         }
-      ), workspaceNode), /* @__PURE__ */ import_react13.default.createElement("p", { className: "ld-footer-note" }, /* @__PURE__ */ import_react13.default.createElement(Icon, { name: "lock", size: 14 }), /* @__PURE__ */ import_react13.default.createElement("span", null, t("page.footer"))))
+      ), workspaceNode), /* @__PURE__ */ import_react14.default.createElement("p", { className: "ld-footer-note" }, /* @__PURE__ */ import_react14.default.createElement(Icon, { name: "lock", size: 14 }), /* @__PURE__ */ import_react14.default.createElement("span", null, t("page.footer"))))
     );
   }
   ctx.slots.inject(

@@ -102,6 +102,26 @@ const ICONS: Record<string, Array<[string, Record<string, unknown>]>> = {
       },
     ],
   ],
+  download: [
+    [
+      'path',
+      {
+        d: 'M12 4v12',
+      },
+    ],
+    [
+      'path',
+      {
+        d: 'm7 11 5 5 5-5',
+      },
+    ],
+    [
+      'path',
+      {
+        d: 'M5 20h14',
+      },
+    ],
+  ],
   inbox: [
     [
       'rect',

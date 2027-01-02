@@ -33,7 +33,6 @@ export function OutboxSection({ items, busy, locale, t, onCancel, resolveError }
               statusText = t('outbox.uploading', {
                 progress: item.progress || 0,
               })
-            else if (item.status === 'sent') statusText = t('outbox.sent')
             else if (item.status === 'declined') statusText = t('outbox.declined')
             else if (item.status === 'canceled') statusText = t('outbox.canceled')
             else if (item.status === 'expired') statusText = t('outbox.expired')
@@ -46,8 +45,7 @@ export function OutboxSection({ items, busy, locale, t, onCancel, resolveError }
               })
             } else statusText = String(item.status)
             const inProgress = item.status === 'preparing' || item.status === 'uploading'
-            const statusClass =
-              item.status === 'failed' ? ' ld-status-err' : item.status === 'sent' ? ' ld-status-ok' : ''
+            const statusClass = item.status === 'failed' ? ' ld-status-err' : ''
             const cancelKey = `cancel:${item.id}`
             return (
               <article className="ld-out-item" key={item.id}>
@@ -56,6 +54,7 @@ export function OutboxSection({ items, busy, locale, t, onCancel, resolveError }
                     <Icon name={item.kind === 'text' ? 'text' : 'file'} size={12} />
                     {item.kind === 'text' ? t('inbox.textKind') : t('inbox.fileKind')}
                   </span>
+                  {item.status !== 'sent' ? <span className={'ld-out-status' + statusClass}>{statusText}</span> : null}
                   <span className="ld-out-peer">
                     {t('outbox.to', {
                       name: item.peerName,
@@ -93,9 +92,8 @@ export function OutboxSection({ items, busy, locale, t, onCancel, resolveError }
                     />
                   </div>
                 ) : null}
-                <div className="ld-out-foot">
-                  <span className={'ld-out-status' + statusClass}>{statusText}</span>
-                  {item.status === 'waiting' ? (
+                {item.status === 'waiting' ? (
+                  <div className="ld-out-foot">
                     <button
                       type="button"
                       className="ld-link"
@@ -104,8 +102,8 @@ export function OutboxSection({ items, busy, locale, t, onCancel, resolveError }
                     >
                       {t('outbox.cancel')}
                     </button>
-                  ) : null}
-                </div>
+                  </div>
+                ) : null}
               </article>
             )
           })}

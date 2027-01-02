@@ -1,85 +1,86 @@
-# LanDrop npm 发布说明
+# LanDrop 发布说明
 
-本压缩包里的工程包名是 `dsh-lan-drop`，首个公开发布版本是 `0.0.1`。
-发布 npm 不需要登录 GitHub。
+`dsh-lan-drop` 同时发布到 npm 和 GitHub：
 
-## 压缩包内容
+- npm：https://www.npmjs.com/package/dsh-lan-drop
+- GitHub：https://github.com/salalimang-cxr/dsh-lan-drop
 
-- 工程源码、测试和 README（根目录下的 `package.json`）
-- `.git/`：本地 Git 历史（当前没有远端，GitHub 以后再说）
-- `release/dsh-lan-drop-0.0.5.tgz`：已经用 `npm pack` 生成好的发布包
-- 本说明
+npm 的 `latest`、GitHub 的标签与 Release 使用同一个版本号，并按“上次已发布版本 + 1”递增。当前发布版本是 `0.0.6`，上一版本是 `0.0.5`。
 
-## 在新电脑发布
+## 发布内容
 
-需要 Node.js 24 或更新版本，并确保 `node`、`npm` 可在终端中使用。
+- GitHub 仓库：完整源码、测试、单独的前端源码目录和本说明。
+- GitHub Release：附上 `release/dsh-lan-drop-0.0.6.tgz` 和对应的 `.sha256` 文件。
+- npm：从同一份 `release/dsh-lan-drop-0.0.6.tgz` 发布，包内包含构建好的 `client.js`、`lib`、语言文件和 README。
+- `release/`、`PUBLISHING.md` 不进入 npm 包，`node_modules/` 不进入 Git 仓库。
 
-1. 解压整个压缩包，在终端进入含 `package.json` 的工程目录。
-2. 如果还没有 npm 账号，先在 https://www.npmjs.com/signup 注册并完成邮箱 OTP。
-3. 登录 npm 命令行（会打开网页；在浏览器中完成登录/邮箱验证码）：
+## 发布新版本
 
-   ```sh
-   npm login --auth-type=web
-   npm whoami
-   ```
-
-4. 更新版本说明：同步修改 `package.json` 和 `package-lock.json` 的版本号，并在 `CHANGELOG.md` 顶部添加本次版本号、日期和改动内容（按“新增 / 改进 / 修复”归类）。
-
-5. 运行测试和打包预检：
+1. 先确认 npm 和 GitHub 上最后发布的版本，再把 `package.json`、`package-lock.json` 更新为下一个版本号，并同步修改 `CHANGELOG.md`、README 和这里的示例版本号。不要发布已经存在的版本。
+2. 运行格式、类型和完整测试检查，确认工作区没有无关改动：
 
    ```sh
+   npm run format:check
+   npm run typecheck
    npm test
-   npm pack --dry-run
    ```
 
-6. 发布（未加 scope 的包默认公开；如果页面要求 OTP，按提示输入）：
+3. 生成最终安装包并记录校验值：
 
    ```sh
-   npm publish --access public
+   npm pack --pack-destination release --json
+   Get-FileHash release/dsh-lan-drop-0.0.6.tgz -Algorithm SHA256
    ```
 
-   也可以直接发布压缩包里已构建的 tarball：
+   把 SHA-256 写入 `release/dsh-lan-drop-0.0.6.tgz.sha256`。GitHub Release 和 npm 应使用这一份 tarball。
+
+4. 提交并推送 GitHub，创建与版本对应的标签：
 
    ```sh
-   npm publish release/dsh-lan-drop-0.0.5.tgz --access public
+   git add -A
+   git commit -m "Release dsh-lan-drop 0.0.6"
+   git tag -a v0.0.6 -m "dsh-lan-drop 0.0.6"
+   git push origin main
+   git push origin v0.0.6
    ```
 
-7. 核对 npm registry 上的真实版本和 tarball 是否可下载：
+5. 在 GitHub 仓库创建 `v0.0.6` Release，上传第 3 步的 `.tgz` 和 `.tgz.sha256`，并把 `CHANGELOG.md` 中对应版本的说明写入 Release。
+6. 发布到 npm。未加 scope 的包默认公开；如果 npm 要求 OTP，按提示完成验证：
 
    ```sh
-   npm view dsh-lan-drop version
-   npm view dsh-lan-drop@0.0.5 dist.tarball
+   npm whoami
+   npm publish release/dsh-lan-drop-0.0.6.tgz --access public
    ```
 
-   第一条应输出 `0.0.5`。刚发布的包在 registry/镜像上偶尔需要几分钟才能读到，稍等后重试。
+   也可以在工程目录运行 `npm publish --access public`，但必须先确认它重新构建出的 tarball 与 GitHub Release 附件一致。
 
-8. 发布成功后，在 DSH 里安装指定版本（如果镜像还没同步，换官方源或稍等）：
+7. 核对 npm registry 与 GitHub：
 
    ```sh
-   dsh plugin --profile desktop add dsh-lan-drop@0.0.5
+   npm view dsh-lan-drop version dist-tags dist.tarball dist.integrity
+   npm view dsh-lan-drop@0.0.6 version
    ```
 
-   也可以在 DSH 的插件管理界面搜索 `dsh-lan-drop`。发布满 24 小时前，不带版本号的安装可能解析不到刚发布的版本，所以这里明确写 `@0.0.5`。
+   确认 `latest` 和 `0.0.6` 指向新版本、tarball 可下载，并且 GitHub 的 `v0.0.6` 标签和 Release 都已出现。刚发布的包在镜像上偶尔需要几分钟才能读到。
+
+8. 验证安装。发布满 24 小时前，指定版本最稳妥：
+
+   ```sh
+   dsh plugin --profile desktop add dsh-lan-drop@0.0.6
+   ```
+
+   DSH 插件管理界面也可以直接搜索 `dsh-lan-drop`。
 
 ## 发布前检查
 
-- `package.json` 的 `name` 是 `dsh-lan-drop`，`version` 是 `0.0.5`，没有 `private: true`
-- `dsh.bundle.patch` 指向 `./cordis.patch.yml`，patch 内使用包名 `dsh-lan-drop`
-- `files` 白名单确保项目根目录的 `release/` 和 `PUBLISHING.md` 不会被打进 npm 包
-- 确认 npm 上这个包名还属于你：`npm view dsh-lan-drop owner`（首次发布会 404）
+- 版本号是上次已发布版本加 1，且 npm 上尚不存在该版本。
+- `package.json` 的 `name` 是 `dsh-lan-drop`，没有 `private: true`，`repository`、`homepage`、`bugs` 指向正确仓库。
+- `dsh.bundle.patch` 指向 `./cordis.patch.yml`，patch 内使用包名 `dsh-lan-drop`。
+- `files` 白名单确保 `release/` 和 `PUBLISHING.md` 不会被打进 npm 包。
+- 工作区内没有令牌、本机状态文件或其他私密内容被提交或打包。
 
-## 以后补 GitHub 和插件市场（可选）
+## 插件市场收录（可选）
 
-1. 在 GitHub 创建一个公开空仓库 `dsh-lan-drop`（不要勾选初始化 README），然后在本工程目录运行：
-
-   ```sh
-   git remote add origin https://github.com/<你的GitHub用户名>/dsh-lan-drop.git
-   git push -u origin main
-   ```
-
-2. 在仓库页面添加 topic：`dsh-plugin`。
-3. 把 `repository`、`homepage`、`bugs` 写回 `package.json` 后发布新补丁版本（例如 `0.0.2`）。
-4. 仓库创建满 1 天后，按
-   https://github.com/awesome-dsh-plugin/awesome-dsh-plugin/blob/main/contributing.md
-   向精选列表提 PR，添加 `data/plugins/<owner>__dsh-lan-drop.yml`，分类可用 `tools`，然后运行其 README 生成脚本。
-   dsh-market 和 DSH Discover 的插件目录以该列表为来源，不需要再往 dsh-market 仓库重复提交。
+仓库和 npm 均已公开后，可以按
+https://github.com/awesome-dsh-plugin/awesome-dsh-plugin/blob/main/contributing.md
+向精选列表提 PR，添加 `data/plugins/salalimang-cxr__dsh-lan-drop.yml`，分类可用 `tools`，然后运行其 README 生成脚本。dsh-market 和 DSH Discover 的插件目录以该列表为来源。
