@@ -5,13 +5,13 @@
 - npm：https://www.npmjs.com/package/dsh-lan-drop
 - GitHub：https://github.com/salalimang-cxr/dsh-lan-drop
 
-npm 的 `latest`、GitHub 的标签与 Release 使用同一个版本号，并按“上次已发布版本 + 1”递增。当前发布版本是 `0.0.6`，上一版本是 `0.0.5`。
+npm 的 `latest`、GitHub 的标签与 Release 使用同一个版本号，并按“上次已发布版本 + 1”递增。当前发布版本是 `0.0.7`，上一发布版本是 `0.0.6`。
 
 ## 发布内容
 
 - GitHub 仓库：完整源码、测试、单独的前端源码目录和本说明。
-- GitHub Release：附上 `release/dsh-lan-drop-0.0.6.tgz` 和对应的 `.sha256` 文件。
-- npm：从同一份 `release/dsh-lan-drop-0.0.6.tgz` 发布，包内包含构建好的 `client.js`、`lib`、语言文件和 README。
+- GitHub Release：附上 `release/dsh-lan-drop-0.0.7.tgz` 和对应的 `.sha256` 文件。
+- npm：从同一份 `release/dsh-lan-drop-0.0.7.tgz` 发布，包内包含构建好的 `client.js`、`lib`、语言文件和 README。
 - `release/`、`PUBLISHING.md` 不进入 npm 包，`node_modules/` 不进入 Git 仓库。
 
 ## 发布新版本
@@ -29,27 +29,27 @@ npm 的 `latest`、GitHub 的标签与 Release 使用同一个版本号，并按
 
    ```sh
    npm pack --pack-destination release --json
-   Get-FileHash release/dsh-lan-drop-0.0.6.tgz -Algorithm SHA256
+   Get-FileHash release/dsh-lan-drop-0.0.7.tgz -Algorithm SHA256
    ```
 
-   把 SHA-256 写入 `release/dsh-lan-drop-0.0.6.tgz.sha256`。GitHub Release 和 npm 应使用这一份 tarball。
+   把 SHA-256 写入 `release/dsh-lan-drop-0.0.7.tgz.sha256`。GitHub Release 和 npm 应使用这一份 tarball。
 
 4. 提交并推送 GitHub，创建与版本对应的标签：
 
    ```sh
    git add -A
-   git commit -m "Release dsh-lan-drop 0.0.6"
-   git tag -a v0.0.6 -m "dsh-lan-drop 0.0.6"
+   git commit -m "Release dsh-lan-drop 0.0.7"
+   git tag -a v0.0.7 -m "dsh-lan-drop 0.0.7"
    git push origin main
-   git push origin v0.0.6
+   git push origin v0.0.7
    ```
 
-5. 在 GitHub 仓库创建 `v0.0.6` Release，上传第 3 步的 `.tgz` 和 `.tgz.sha256`，并把 `CHANGELOG.md` 中对应版本的说明写入 Release。
+5. 在 GitHub 仓库创建 `v0.0.7` Release，上传第 3 步的 `.tgz` 和 `.tgz.sha256`，并把 `CHANGELOG.md` 中对应版本的说明写入 Release。
 6. 发布到 npm。未加 scope 的包默认公开；如果 npm 要求 OTP，按提示完成验证：
 
    ```sh
    npm whoami
-   npm publish release/dsh-lan-drop-0.0.6.tgz --access public
+   npm publish release/dsh-lan-drop-0.0.7.tgz --access public
    ```
 
    也可以在工程目录运行 `npm publish --access public`，但必须先确认它重新构建出的 tarball 与 GitHub Release 附件一致。
@@ -58,15 +58,15 @@ npm 的 `latest`、GitHub 的标签与 Release 使用同一个版本号，并按
 
    ```sh
    npm view dsh-lan-drop version dist-tags dist.tarball dist.integrity
-   npm view dsh-lan-drop@0.0.6 version
+   npm view dsh-lan-drop@0.0.7 version
    ```
 
-   确认 `latest` 和 `0.0.6` 指向新版本、tarball 可下载，并且 GitHub 的 `v0.0.6` 标签和 Release 都已出现。刚发布的包在镜像上偶尔需要几分钟才能读到。
+   确认 `latest` 和 `0.0.7` 指向新版本、tarball 可下载，并且 GitHub 的 `v0.0.7` 标签和 Release 都已出现。刚发布的包在镜像上偶尔需要几分钟才能读到。
 
 8. 验证安装。发布满 24 小时前，指定版本最稳妥：
 
    ```sh
-   dsh plugin --profile desktop add dsh-lan-drop@0.0.6
+   dsh plugin --profile desktop add dsh-lan-drop@0.0.7
    ```
 
    DSH 插件管理界面也可以直接搜索 `dsh-lan-drop`。

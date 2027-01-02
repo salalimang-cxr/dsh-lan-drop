@@ -152,15 +152,6 @@ export interface Limits {
   offerTtlMs: number
 }
 
-export interface CacheInfo {
-  file: string
-  backupDir: string
-  savedAt: number
-  lastError: string | null
-  outgoingCount: number
-  receivedCount: number
-}
-
 export interface LanDropState {
   self: SelfInfo
   server: ServerInfo
@@ -175,7 +166,6 @@ export interface LanDropState {
   limits: Limits
   online: boolean
   clientSettings: ClientSettings
-  cache: CacheInfo
 }
 
 export interface Snapshot {
@@ -218,8 +208,6 @@ export interface ClientActions {
   decline(id: string): Promise<ActionResponse>
   cancel(id: string): Promise<ActionResponse>
   revealReceived(id: string): Promise<ActionResponse>
-  exportCache(): Promise<ActionResponse>
-  importCache(document: unknown): Promise<ActionResponse>
 }
 
 export interface PluginContext {

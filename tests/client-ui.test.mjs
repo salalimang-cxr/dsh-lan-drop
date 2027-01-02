@@ -56,16 +56,6 @@ function makeState(overrides = {}) {
       panelRefreshSeconds: 1,
       idleRefreshSeconds: 30,
     },
-    cache: {
-      file: 'C:\\Users\\demo\\.dsh\\lan-drop\\state.json',
-      backupDir: 'C:\\Users\\demo\\.dsh\\lan-drop\\backups',
-      savedAt: now - 1000,
-      lastError: null,
-      outgoingCount: (overrides.outgoing || []).filter((item) =>
-        ['sent', 'declined', 'failed', 'canceled', 'expired'].includes(item.status),
-      ).length,
-      receivedCount: (overrides.received || []).length,
-    },
     online: true,
     ...overrides,
   }
@@ -511,9 +501,11 @@ test('the main panel renders empty sections once a state snapshot is available',
     assert.match(text, /暂时没有待确认的内容/)
     assert.match(text, /接收到的文本和文件会出现在这里/)
     assert.match(text, /还没有发送记录/)
-    for (const className of ['ld-page', 'ld-self', 'ld-nearby', 'ld-pending', 'ld-inbox', 'ld-outbox', 'ld-cache']) {
+    for (const className of ['ld-page', 'ld-self', 'ld-nearby', 'ld-pending', 'ld-inbox', 'ld-outbox']) {
       assert.ok(findSection(renderer, className), `missing section ${className}`)
     }
+    assert.equal(findSection(renderer, 'ld-cache'), undefined)
+    assert.doesNotMatch(renderText(renderer), /本地数据与备份|导出备份|从本地备份恢复/)
     const titleRow = findSection(renderer, 'ld-title-row')
     assert.ok(titleRow)
     assert.match(nodeText(titleRow), /局域网快传\s*在当前局域网内的 DSH 设备之间，直接发送文本和文件。/)
@@ -1096,132 +1088,6 @@ test('choosing a folder from the picker saves and displays the selected path', a
     assert.deepEqual(JSON.parse(request.body), { downloadDir: pickedDir })
     assert.match(renderText(renderer), /E:\\Picked Folder\\LanDrop/)
     assert.equal(findAll(renderer, (node) => node.type === 'input' && node.props.id === 'ld-download-dir-input').length, 0)
-  } finally {
-    await harness.dispose(renderer)
-  }
-})
-
-test('local data card exports a backup and restores a chosen file only after confirmation', async () => {
-  let state = makeState()
-  const exportedPath = 'C:\\Users\\demo\\.dsh\\lan-drop\\backups\\lan-drop-cache-20270102-210000-000.json'
-  const document = {
-    format: 'dsh-lan-drop-cache',
-    version: 1,
-    exportedAt: '2027-01-02T13:00:00.000Z',
-    data: {
-      instanceId: 'backup-device',
-      displayName: '备份设备',
-      downloadDir: 'C:\\Backup\\Downloads',
-      outgoing: [{ id: 'old-outgoing' }],
-      received: [{ id: 'old-received-1' }, { id: 'old-received-2' }],
-    },
-  }
-  let importedDocument
-  const harness = await createHarness({
-    state,
-    fetchHandler: async (request) => {
-      if (request.url.endsWith('/api/cache/export') && request.method === 'POST') {
-        return { ok: true, path: exportedPath, state }
-      }
-      if (request.url.endsWith('/api/cache/import') && request.method === 'POST') {
-        importedDocument = JSON.parse(request.body).document
-        state = makeState({
-          self: {
-            ...state.self,
-            id: 'backup-device',
-            name: '备份设备',
-            downloadDir: document.data.downloadDir,
-          },
-        })
-        return { ok: true, backupPath: 'C:\\Users\\demo\\.dsh\\lan-drop\\backups\\before.json', state }
-      }
-      return { ok: true, state }
-    },
-  })
-  const renderer = await harness.render()
-  try {
-    let text = renderText(renderer)
-    assert.match(text, /本地数据与备份/)
-    assert.match(text, /发送 0 条 · 接收 0 条/)
-    assert.match(text, /C:\\Users\\demo\\.dsh\\lan-drop\\state\.json/)
-
-    await act(async () => {
-      findButton(renderer, '导出备份').props.onClick()
-      await delay(30)
-    })
-    assert.ok(harness.requests.some((request) => request.url.endsWith('/api/cache/export')))
-    text = renderText(renderer)
-    assert.match(text, /备份已保存/)
-    assert.ok(text.includes(exportedPath))
-
-    const input = findAll(renderer, (node) => node.type === 'input' && node.props.type === 'file')[0]
-    assert.ok(input)
-    assert.equal(input.props.accept, '.json,application/json')
-    const file = {
-      name: '旧缓存.json',
-      size: 256,
-      text: async () => JSON.stringify(document),
-    }
-    await act(async () => {
-      input.props.onChange({ target: { files: [file], value: '' } })
-      await delay(30)
-    })
-    text = renderText(renderer)
-    assert.match(text, /用「旧缓存\.json」替换本地数据？/)
-    assert.match(text, /备份包含 1 条发送记录和 2 条接收记录/)
-    assert.equal(
-      harness.requests.some((request) => request.url.endsWith('/api/cache/import')),
-      false,
-      'choosing a file must not replace local data before confirmation',
-    )
-
-    await act(async () => {
-      findButton(renderer, '确认替换').props.onClick()
-      await delay(40)
-    })
-    assert.deepEqual(importedDocument, document)
-    text = renderText(renderer)
-    assert.match(text, /本地数据已替换，替换前的数据已自动备份/)
-    assert.match(text, /备份设备/)
-    assert.equal(findButton(renderer, '确认替换'), undefined)
-  } finally {
-    await harness.dispose(renderer)
-  }
-})
-
-test('local data card rejects invalid, unsupported, and oversized backup files before importing', async () => {
-  const harness = await createHarness({ state: makeState() })
-  const renderer = await harness.render()
-  try {
-    const choose = async (name, body, size = 256) => {
-      const input = findAll(renderer, (node) => node.type === 'input' && node.props.type === 'file')[0]
-      assert.ok(input)
-      const file = { name, size, text: async () => body }
-      await act(async () => {
-        input.props.onChange({ target: { files: [file], value: '' } })
-        await delay(30)
-      })
-    }
-
-    await choose('损坏的备份.json', 'not json')
-    assert.match(renderText(renderer), /这个文件不是有效的局域网快传备份/)
-    assert.equal(findButton(renderer, '确认替换'), undefined)
-
-    await choose('其他文件.json', JSON.stringify({ format: 'another-app', version: 1, data: {} }))
-    assert.match(renderText(renderer), /这个文件不是有效的局域网快传备份/)
-    assert.equal(findButton(renderer, '确认替换'), undefined)
-
-    await choose('未来版本.json', JSON.stringify({ format: 'dsh-lan-drop-cache', version: 2, data: {} }))
-    assert.match(renderText(renderer), /这个备份来自当前不支持的局域网快传版本/)
-    assert.equal(findButton(renderer, '确认替换'), undefined)
-
-    await choose('太大的备份.json', '{}', 8 * 1024 * 1024 + 1)
-    assert.match(renderText(renderer), /这个备份文件太大/)
-    assert.equal(findButton(renderer, '确认替换'), undefined)
-    assert.equal(
-      harness.requests.some((request) => request.url.endsWith('/api/cache/import')),
-      false,
-    )
   } finally {
     await harness.dispose(renderer)
   }

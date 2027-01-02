@@ -197,7 +197,5 @@ export function createActions(store: ClientStateStore): ClientActions {
     decline: (id: string) => post(`/api/incoming/${encodeURIComponent(id)}/decline`),
     cancel: (id: string) => post(`/api/outgoing/${encodeURIComponent(id)}/cancel`),
     revealReceived: (id: string) => post(`/api/received/${encodeURIComponent(id)}/reveal`),
-    exportCache: () => post('/api/cache/export'),
-    importCache: (document: unknown) => post('/api/cache/import', { document }),
   }
 }
